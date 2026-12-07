@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let elapsedMs = 0;
     let lastTick = null;      // null = cronómetro detenido
     let timeLimit = null;     // segundos; null = modo libre
+    let extraSeconds = 0;     // tiempo sumado con "Más tiempo"
     let warningsGiven = 0;    // cuántos avisos de TIME_WARNINGS ya se dieron
     let slots = [];           // casillas del tablero en orden (fila por fila)
     let isPaused = false;
@@ -36,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let pointerState = null;
     let gameEnded = false;
     const DRAG_THRESHOLD = 10; // px que debe moverse el dedo para contar como arrastre y no como toque
+    const MIN_PIECE_PX = 60;   // tamaño mínimo de cada pieza cuando el ancho lo permite (HU-NF03 CA3)
     // Un solo modo de interacción en todos los niveles (HU-F04/F05/F06):
     // arrastrar mueve; tocar selecciona; con una pieza seleccionada, tocar otra casilla la mueve;
     // el botón "Girar" (solo si la pieza está girada) la rota.
@@ -64,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         requestAnimationFrame(() => {
             setupBoardDimensions();
             generatePuzzle();
+            setupBoardDimensions(); // otra vez, ya con las casillas creadas (cuenta su borde)
             startTimer();
             restartHelpTimer();
         });
@@ -135,6 +138,18 @@ document.addEventListener('DOMContentLoaded', () => {
         setPageInert(false);
     }
 
+    // Devuelve el foco al control que abrió la ventana; si ya no se ve (por ejemplo,
+    // un botón del menú lateral cerrado), usa el control de respaldo.
+    function focusBack(preferred, fallback) {
+        // Se intenta el control original y se comprueba que de verdad recibió el foco
+        // (un botón dentro del menú cerrado está oculto con visibility y no lo acepta).
+        if (preferred && document.contains(preferred) && !preferred.closest('[inert]')) {
+            preferred.focus();
+            if (document.activeElement === preferred) return;
+        }
+        if (fallback) fallback.focus();
+    }
+
     // --- Pausa: congela el cronómetro y muestra un modal accesible ---
 
     const pauseOverlay = document.getElementById('pause-overlay');
@@ -169,19 +184,53 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Tiempo agotado (modo cronometrado) ---
 
+    // Opciones (HU-F12 CA3, HU-NF09 CA3, WCAG 2.2.1): "Más tiempo" (la opción segura,
+    // también con Escape), "Reintentar" y "Volver" al menú.
+    const EXTRA_TIME_SECONDS = 60;
     const timeoutOverlay = document.getElementById('timeout-overlay');
+    const btnTimeoutMore = document.getElementById('btn-timeout-more');
     const btnTimeoutRetry = document.getElementById('btn-timeout-retry');
     const btnTimeoutMenu = document.getElementById('btn-timeout-menu');
-    if (timeoutOverlay) trapModalKeys(timeoutOverlay, null);
+    let timeUpActive = false;        // la ventana de tiempo agotado está abierta
+    let focusBeforeTimeUp = null;    // dónde estaba el foco cuando se acabó el tiempo
+    if (timeoutOverlay) trapModalKeys(timeoutOverlay, addMoreTime);
+    if (btnTimeoutMore) btnTimeoutMore.addEventListener('click', addMoreTime);
     if (btnTimeoutRetry) btnTimeoutRetry.addEventListener('click', () => location.reload());
-    const btnTimeoutOther = document.getElementById('btn-timeout-other');
-    if (btnTimeoutOther) btnTimeoutOther.addEventListener('click', () => window.location.href = 'seleccion.html');
     if (btnTimeoutMenu) btnTimeoutMenu.addEventListener('click', () => window.location.href = 'index.html');
+
+    // Suma 60 s y continúa la MISMA partida: las piezas no se tocan. Revierte todo lo que
+    // handleTimeUp dejó "terminado" para que la victoria y los avisos vuelvan a funcionar.
+    function addMoreTime() {
+        if (!timeUpActive) return;
+        timeUpActive = false;
+        extraSeconds += EXTRA_TIME_SECONDS;
+        gameEnded = false;
+        warningsGiven = 0;               // el aviso de 30 s puede volver a salir
+        const badge = timerDisplay ? timerDisplay.closest('.timer-badge') : null;
+        if (badge) badge.classList.remove('timer-warning');
+        hideTimeWarning();
+
+        hideOverlay(timeoutOverlay);
+        focusBack(focusBeforeTimeUp, btnMenuToggle);
+        focusBeforeTimeUp = null;
+
+        startTimer();                    // recalcula el límite con el tiempo extra y reinicia el intervalo
+        restartHelpTimer();
+        updateRotateButton();
+        giveFeedback('¡Tienes un minuto más! Tú puedes.',
+            `Tienes ${EXTRA_TIME_SECONDS} segundos más. Las piezas siguen donde las dejaste.`);
+        checkCompletion();               // por si el tablero ya estaba completo
+    }
 
     function handleTimeUp() {
         if (gameEnded) return;
         gameEnded = true;
+        timeUpActive = true;
+        focusBeforeTimeUp = document.activeElement;
         stopTimer();
+        // El tiempo usado queda exactamente en el límite: "Más tiempo" suma 60 s justos.
+        elapsedMs = timeLimit * 1000;
+        renderTimer();
         clearTimeout(idleTimer);
         if (pointerState) endPointerInteraction();
         setSelection(null);
@@ -194,9 +243,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const summaryEl = document.getElementById('timeout-summary');
         if (summaryEl) summaryEl.textContent = summary;
 
-        if (timeoutOverlay) showOverlay(timeoutOverlay, btnTimeoutRetry);
-        assistantSay('¡Se acabó el tiempo! Lo hiciste muy bien.');
-        announceToScreenReader(`Se acabó el tiempo. ${summary} ¿Quieres intentarlo otra vez?`);
+        if (timeoutOverlay) showOverlay(timeoutOverlay, btnTimeoutMore);
+        assistantSay('¡Se acabó el tiempo! ¿Quieres un minuto más?');
+        announceToScreenReader(`Se acabó el tiempo. ${summary} Puedes pedir más tiempo, reintentar o volver al menú.`);
     }
 
     function isReferenceOpen() {
@@ -247,14 +296,45 @@ document.addEventListener('DOMContentLoaded', () => {
             if (s.position === 'absolute' || s.display === 'none') continue;
             othersHeight += child.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
         }
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
         const availWidth = container.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const availHeight = container.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - othersHeight - 10;
-        
+        // En pantallas angostas la tarjeta no tiene alto fijo (crece con el contenido), así que
+        // su alto no sirve de referencia: se usa lo que queda de la ventana debajo de la tarjeta.
+        const cardTop = container.getBoundingClientRect().top;
+        const availHeight = Math.max(
+            container.clientHeight - padY - othersHeight - 10,
+            window.innerHeight - cardTop - padY - othersHeight - 16);
+
+        // Tamaño mínimo (HU-NF03 CA3): cada pieza mide al menos MIN_PIECE_PX. Para lograrlo el
+        // tablero puede ser más alto que el espacio libre (la página baja con scroll vertical),
+        // pero nunca más ancho que la tarjeta: en 360 px no aparece scroll horizontal.
+        // Se descuentan el borde y el relleno del tablero, los huecos y el borde de cada casilla.
+        const bs = getComputedStyle(boardElement);
+        const slot = boardElement.querySelector('.drop-zone');
+        const slotBorders = slot
+            ? parseFloat(getComputedStyle(slot).borderLeftWidth) + parseFloat(getComputedStyle(slot).borderRightWidth)
+            : 4; // antes de crear las casillas: su borde es de 2 px por lado
+        const overhead = parseFloat(bs.borderLeftWidth) + parseFloat(bs.borderRightWidth) +
+            parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight) +
+            (parseFloat(bs.columnGap) || 0) * (config.size - 1) + slotBorders * config.size;
+        const minForPieces = Math.ceil(MIN_PIECE_PX * config.size + overhead);
+
         let size = Math.min(availWidth, availHeight);
-        size = Math.max(280, Math.min(size, 800));
+        size = Math.max(size, Math.min(minForPieces, availWidth), Math.min(280, availWidth));
+        size = Math.floor(Math.min(size, 800));
 
         workspaceElement.style.width = `${size}px`;
         workspaceElement.style.height = `${size}px`;
+
+        // Si al crecer el tablero aparece la barra de scroll vertical (la tarjeta pierde ancho) o
+        // algún max-height lo recorta, dejaría de ser cuadrado: se ajusta al lado más corto real.
+        const realRect = workspaceElement.getBoundingClientRect();
+        const realSide = Math.floor(Math.min(realRect.width, realRect.height));
+        if (realSide < size) {
+            size = realSide;
+            workspaceElement.style.width = `${size}px`;
+            workspaceElement.style.height = `${size}px`;
+        }
         
         boardWidth = size;
         boardHeight = size;
@@ -1159,7 +1239,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // así que el rato en pausa no cuenta.
     function startTimer() {
         if (lastTick !== null) return;
-        timeLimit = { '3min': 180, '5min': 300 }[config.time] || null;
+        const baseLimit = { '3min': 180, '5min': 300 }[config.time] || null;
+        timeLimit = baseLimit === null ? null : baseLimit + extraSeconds;
         lastTick = Date.now();
         timerInterval = setInterval(tickTimer, 250);
         renderTimer();
@@ -1242,25 +1323,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
 
-        if(victoryModal) {
-            // La mascota (con el avatar elegido) pasa a la pantalla de felicitación.
-            const mascotSource = document.getElementById('global-mascot-container');
-            const mascotTarget = document.getElementById('victory-mascot-container');
-            if (mascotSource && mascotTarget) mascotTarget.append(...mascotSource.childNodes);
-
-            // El juego que queda detrás deja de ser alcanzable con teclado y lector de pantalla.
-            setPageInert(true);
-            hideTimeWarning();
-
-            victoryModal.classList.remove('hidden');
-            victoryModal.setAttribute('aria-hidden', 'false');
-
-            // El foco va al título: el lector anuncia el diálogo y el siguiente Tab llega al primer botón.
-            const victoryTitle = document.getElementById('victory-title');
-            if (victoryTitle) {
-                setTimeout(() => victoryTitle.focus(), 100);
-            }
-        }
+        hideTimeWarning();
+        openVictory();
 
         const victoryMessage = `¡Felicidades! Completaste el rompecabezas en ${finalTime} con ${moves} movimientos. Tu puntaje es ${score} puntos en dificultad ${difficultyLabel}.`;
         playSound('victory');
@@ -1281,9 +1345,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const backOverlay = document.getElementById('back-overlay');
     let openConfirm = null;          // { overlay } de la confirmación abierta
     let confirmTimerWasRunning = false;
+    let confirmFocusBack = null;
 
     function openConfirmDialog(overlay, safeButton, srMessage) {
         if (!overlay || openConfirm) return;
+        // Partida terminada: no hay avance que perder, así que no se pregunta.
+        if (gameEnded && !timeUpActive) {
+            window.location.href = overlay.dataset.destination;
+            return;
+        }
+        confirmFocusBack = document.activeElement;
         confirmTimerWasRunning = lastTick !== null;
         stopTimer();
         clearTimeout(idleTimer);
@@ -1299,7 +1370,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!openConfirm) return;
         hideOverlay(openConfirm);
         openConfirm = null;
-        if (btnMenuToggle) btnMenuToggle.focus();
+        // Se abrió desde el menú lateral (ya cerrado): el foco vuelve al botón "Menú".
+        focusBack(confirmFocusBack, btnMenuToggle);
         if (!gameEnded) {
             if (confirmTimerWasRunning && !isPaused) startTimer();
             restartHelpTimer();
@@ -1309,6 +1381,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setupConfirmDialog(overlay, cancelId, confirmId, destination) {
         if (!overlay) return;
+        overlay.dataset.destination = destination;
         trapModalKeys(overlay, closeConfirmDialog);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) closeConfirmDialog(); });
         const btnCancel = document.getElementById(cancelId);
@@ -1332,8 +1405,46 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnOtherImage) btnOtherImage.addEventListener('click', () => window.location.href = 'seleccion.html');
     if (btnReplay) btnReplay.addEventListener('click', () => location.reload());
 
-    // Pantalla de felicitación: Tab no sale del diálogo y, si falta la imagen del anillo, se usa el de CSS.
-    if (victoryModal) trapModalKeys(victoryModal, null);
+    // --- Pantalla de felicitación ---
+    // Tab no sale del diálogo. Escape la cierra y deja ver el tablero completo;
+    // el botón "Ver resultados" la vuelve a abrir (HU-NF04 CA3).
+    const btnShowResults = document.getElementById('btn-show-results');
+    const mascotHome = document.getElementById('global-mascot-container');
+    const mascotVictory = document.getElementById('victory-mascot-container');
+
+    function openVictory() {
+        if (!victoryModal) return;
+        // La mascota (con el avatar elegido) pasa a la pantalla de felicitación.
+        if (mascotHome && mascotVictory) mascotVictory.append(...mascotHome.childNodes);
+        // El juego que queda detrás deja de ser alcanzable con teclado y lector de pantalla.
+        setPageInert(true);
+        victoryModal.classList.remove('hidden');
+        victoryModal.setAttribute('aria-hidden', 'false');
+        // El foco va al título: el lector anuncia el diálogo y el siguiente Tab llega al primer botón.
+        const victoryTitle = document.getElementById('victory-title');
+        if (victoryTitle) setTimeout(() => victoryTitle.focus(), 100);
+    }
+
+    function closeVictory() {
+        if (!victoryModal || victoryModal.classList.contains('hidden')) return;
+        if (mascotHome && mascotVictory) mascotHome.append(...mascotVictory.childNodes);
+        victoryModal.classList.add('hidden');
+        victoryModal.setAttribute('aria-hidden', 'true');
+        setPageInert(false);
+        // Con la partida terminada, "¿Cómo debe quedar?" y "Ayúdame" ya no sirven:
+        // en su lugar queda "Ver resultados" (sigue habiendo máximo 3 acciones).
+        ['btn-reference', 'btn-help'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        if (btnShowResults) {
+            btnShowResults.classList.remove('hidden');
+            btnShowResults.focus();
+        }
+        announceToScreenReader('Este es tu rompecabezas completo. Usa Ver resultados para volver a la felicitación.');
+    }
+
+    if (victoryModal) trapModalKeys(victoryModal, closeVictory);
+    if (btnShowResults) btnShowResults.addEventListener('click', openVictory);
+
+    // Si falta la imagen del anillo, se usa el de CSS.
     const victoryRing = document.getElementById('victory-ring');
     const victoryRingImg = victoryRing ? victoryRing.querySelector('img') : null;
     if (victoryRingImg) {

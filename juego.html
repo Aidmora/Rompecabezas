@@ -141,6 +141,10 @@
                 <button id="btn-help" class="btn-help" type="button">
                     <span aria-hidden="true">💡</span> Ayúdame
                 </button>
+                <!-- Solo al terminar, si se cerró la felicitación con Escape: la vuelve a abrir -->
+                <button id="btn-show-results" class="btn-show-results hidden" type="button" aria-haspopup="dialog">
+                    <span aria-hidden="true">🏆</span> Ver resultados
+                </button>
             </div>
         </section>
     </main>
@@ -243,17 +247,18 @@
             <h2 id="timeout-title"><span aria-hidden="true">⏰</span> ¡Se acabó el tiempo!</h2>
             <p id="timeout-description">
                 <span id="timeout-summary">¡Buen trabajo!</span>
-                ¿Quieres intentarlo otra vez?
+                ¿Quieres un minuto más?
             </p>
+            <!-- "Más tiempo" va primero, destacado y con el foco; Escape hace lo mismo (WCAG 2.2.1) -->
             <div class="modal-actions">
-                <button id="btn-timeout-retry" class="btn btn-large btn-save" type="button">
+                <button id="btn-timeout-more" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <span aria-hidden="true">⏱️</span> Más tiempo
+                </button>
+                <button id="btn-timeout-retry" class="dialog-btn dialog-btn-secondary" type="button">
                     <span aria-hidden="true">🔄</span> Reintentar
                 </button>
-                <button id="btn-timeout-other" class="btn btn-large btn-primary" type="button">
-                    <span aria-hidden="true">🖼️</span> Elegir otra imagen
-                </button>
-                <button id="btn-timeout-menu" class="btn btn-large btn-return" type="button">
-                    <span aria-hidden="true">🏠</span> Volver al menú
+                <button id="btn-timeout-menu" class="dialog-btn dialog-btn-secondary" type="button">
+                    <span aria-hidden="true">🏠</span> Volver
                 </button>
             </div>
         </div>

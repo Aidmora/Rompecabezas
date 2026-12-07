@@ -3367,7 +3367,8 @@ body {
 @media (max-width: 420px) {
   .page-juego .game-header-bar { padding-left: 8px; padding-right: 8px; gap: 6px; }
   .page-juego .btn-icon-menu { padding: 6px 12px; }
-  .page-juego .score-badge { padding-left: 12px; padding-right: 12px; }
+  .page-juego .score-badge,
+  .page-juego .timer-badge { padding-left: 12px; padding-right: 12px; }
   .page-juego .score-label { display: none; } /* queda 👆 + número; el lector sigue oyendo "Movimientos" */
 }
 
@@ -3425,7 +3426,29 @@ body {
   box-shadow: 0 4px 0 #9CA3AF;
   font-size: 1.1rem;
 }
-#back-overlay .game-dialog { max-width: 460px; padding: 28px 24px; }
+#back-overlay .game-dialog,
+#timeout-overlay .game-dialog { max-width: 520px; padding: 28px 24px; }
+#timeout-overlay .modal-actions { gap: 14px; }
+
+/* "Ver resultados": aparece al cerrar la felicitación con Escape */
+.game-controls-bottom .hidden { display: none !important; }
+.btn-show-results {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: 50px;
+  background: var(--sec-green);
+  color: #fff;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--sec-green-dark);
+}
+.btn-show-results span { font-size: 1.5rem; line-height: 1; }
 #back-overlay .game-dialog h2 { color: var(--sec-blue-dark); font-size: 1.9rem; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3434,3 +3457,97 @@ body {
   .puzzle-piece.hint-piece,
   .drop-zone.hint-target::after { animation: none; }
 }
+
+/* =========================================
+   34. CONTRASTE Y TAMAÑOS TÁCTILES (HU-NF02 CA1, HU-NF03)
+   Valores medidos en el navegador; ver la tabla del informe de la Tanda 3.
+   Texto normal ≥ 4.5:1; texto grande, bordes de controles y de piezas ≥ 3:1.
+   ========================================= */
+
+/* --- Texto --- */
+
+/* Nombre de la imagen sobre la foto: la franja oscura cubre todo el texto (blanco ≥ 8:1
+   aunque la foto sea blanca) y la sombra lo separa del borde superior de la franja. */
+.card-label {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.7) 65%, rgba(0, 0, 0, 0) 100%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* Botones de las ventanas del juego: sin la entrada de 0.6 s que los dejaba semitransparentes */
+.page-juego .btn { animation: none; }
+
+/* Asistente en pantallas ≤ 900 px: antes flotaba al 20 % de opacidad sobre el contenido
+   (texto a 1.5:1). Ahora va en el flujo, opaco, debajo del contenido. */
+@media (max-width: 900px) {
+  /* body es una fila flex centrada: en columna, el asistente queda debajo y no al lado */
+  body { flex-direction: column; justify-content: flex-start; }
+  body > main { width: 100%; }
+  .mascot-section,
+  .page-juego .game-mascot {
+    position: static;
+    opacity: 1;
+    transform: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 8px auto 16px;
+    padding: 0 16px;
+    pointer-events: auto;
+  }
+  .mascot-section .speech-bubble { margin: 0; max-width: 240px; }
+  .mascot-section .speech-bubble::after { display: none; }
+  .mascot-section .mascot-vector-container { width: 80px; height: 94px; flex-shrink: 0; }
+  /* En el juego, el asistente queda justo debajo del tablero, sin una pantalla vacía en medio */
+  .page-juego .game-layout-centered { min-height: auto; }
+}
+
+/* --- Límite de los controles (relleno o borde ≥ 3:1 frente al fondo) --- */
+
+.btn-play,
+.btn-cancel,
+.btn-return { background-color: var(--sec-red); }          /* #FF5252 (2.9:1) → #DC2626 */
+.btn-instructions,
+.btn-assist { border: 3px solid var(--sec-green-dark); }   /* verde claro sin borde → borde #14532D */
+.btn-exit,
+.btn-default { border: 3px solid var(--sec-amber-dark); }  /* amarillo sin borde → borde #78350F */
+.avatar-option { border-color: #6B7280; }                  /* #D1D5DB (1.5:1) → #6B7280 */
+.avatar-option.selected { border-color: var(--sec-blue); }
+.image-card { border-color: #6B7280; }                     /* blanco sobre fondo claro → #6B7280 */
+.image-card.selected {
+  border-color: var(--sec-green);
+  box-shadow: 0 0 0 5px var(--sec-green), 0 15px 35px rgba(0, 0, 0, 0.2);
+}
+.check-icon { color: var(--sec-green); }                   /* visto #69F0AE (1.3:1) → #15803D */
+.btn-icon-menu { border: 2px solid var(--sec-blue); }
+.btn-help { border: 3px solid var(--sec-amber); }
+.btn-menu-instructions { border-color: var(--sec-blue); }
+.btn-pause { border: 2px solid var(--sec-amber); }
+
+/* --- Bordes de las piezas sobre el tablero (#E3EEFF) --- */
+
+.puzzle-piece.correct { border-color: var(--sec-green) !important; }      /* #2ECC71 (1.9:1) → #15803D */
+.puzzle-piece.selected-for-swap {                                          /* #F39C12 (1.9:1) → #7C3AED */
+  border-color: #7C3AED !important;
+  box-shadow: 0 0 0 3px #fff, 0 0 14px rgba(124, 58, 237, 0.6);
+}
+.puzzle-piece.selected-for-swap::after { color: #7C3AED; }
+.drop-zone.hovered { border-color: var(--sec-green); }                     /* #69F0AE (1.3:1) → #15803D */
+
+/* --- Separación entre controles (≥ 8 px) --- */
+
+.settings-actions { gap: 16px; flex-wrap: wrap; }
+
+/* Piezas: 8 px entre ellas también en pantallas pequeñas (antes 5 px). Para no perder
+   tamaño, el borde punteado de las casillas (que la pieza tapa casi entero) se quita ahí. */
+@media (max-width: 900px) {
+  .puzzle-board { gap: 8px; padding: 4px; }
+  .drop-zone,
+  .drop-zone.hovered { border-width: 0; }
+}
+/* Casilla de destino al arrastrar: además del borde, un anillo en la pieza que la ocupa
+   (se ve en el hueco entre piezas). Verde #15803D sobre #E3EEFF: 4.4:1. */
+.drop-zone.hovered > .puzzle-piece { box-shadow: 0 0 0 4px var(--sec-green); }
+
+/* Capa sin uso que sobresalía 20 px del tablero (pointer-events: none) */
+.page-juego .scattered-layer { display: none; }
