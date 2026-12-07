@@ -57,7 +57,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let isReplay = false;
 
     initGame();
-    loadSavedAvatar(); 
 
     // Lectura del almacenamiento local siempre protegida: si el navegador lo bloquea
     // (modo privado, permisos), el juego sigue con los valores por defecto.
@@ -1760,12 +1759,6 @@ document.addEventListener('DOMContentLoaded', () => {
         giveFeedback("¡Lo lograste! ¡Eres un campeón!", victoryMessage);
     }
 
-    function loadSavedAvatar() {
-        const savedAvatar = storageGet('savedAvatarSVG');
-        const mascotContainer = document.getElementById('global-mascot-container');
-        if (savedAvatar && mascotContainer) mascotContainer.innerHTML = savedAvatar;
-    }
-
     // --- Confirmaciones propias del juego (reemplazan a confirm()) ---
     // "Salir al inicio" y "Volver a revisión" usan la misma ventana: el cronómetro se detiene,
     // "Seguir jugando" va destacado y recibe el foco, y Escape o tocar fuera vuelven al juego.
@@ -1837,13 +1830,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tab no sale del diálogo. Escape la cierra y deja ver el tablero completo;
     // el botón "Ver resultados" la vuelve a abrir (HU-NF04 CA3).
     const btnShowResults = document.getElementById('btn-show-results');
-    const mascotHome = document.getElementById('global-mascot-container');
-    const mascotVictory = document.getElementById('victory-mascot-container');
 
+    // El asistente de la felicitación es otro contenedor data-avatar: js/avatar.js lo dibuja
+    // con el avatar elegido desde la carga, así que ya no se mueve de un lado a otro.
     function openVictory() {
         if (!victoryModal) return;
-        // La mascota (con el avatar elegido) pasa a la pantalla de felicitación.
-        if (mascotHome && mascotVictory) mascotVictory.append(...mascotHome.childNodes);
         // El juego que queda detrás deja de ser alcanzable con teclado y lector de pantalla.
         setPageInert(true);
         victoryModal.classList.remove('hidden');
@@ -1855,7 +1846,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function closeVictory() {
         if (!victoryModal || victoryModal.classList.contains('hidden')) return;
-        if (mascotHome && mascotVictory) mascotHome.append(...mascotVictory.childNodes);
         victoryModal.classList.add('hidden');
         victoryModal.setAttribute('aria-hidden', 'true');
         setPageInert(false);

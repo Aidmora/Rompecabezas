@@ -2,7 +2,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const btnBack = document.getElementById('btn-back');
     const btnStart = document.getElementById('btn-start');
-    const mascotContainer = document.getElementById('global-mascot-container');
     const summaryDifficulty = document.getElementById('summary-difficulty');
     const summarySize = document.getElementById('summary-size');
     const summaryStimuli = document.getElementById('summary-stimuli');
@@ -10,7 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');
 
-    loadSavedAvatar();
     loadAndDisplayConfig();
 
     // Las flechas se mueven solo entre los botones; las tarjetas del resumen no son interactivas.
@@ -46,13 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 elements[newIndex].focus();
             });
         });
-    }
-
-    function loadSavedAvatar() {
-        const savedAvatar = almacen.get('savedAvatarSVG');
-        if (savedAvatar && mascotContainer) {
-            mascotContainer.innerHTML = savedAvatar;
-        }
     }
 
     function loadAndDisplayConfig() {

@@ -3,14 +3,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBack = document.getElementById('btn-back');
     const btnContinue = document.getElementById('btn-continue');
     const imageCards = document.querySelectorAll('.image-card');
-    const mascotContainer = document.getElementById('global-mascot-container');
     const mascotText = document.getElementById('mascot-text');
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');
 
     let selectedUrl = null;
 
-    loadSavedAvatar();
     loadUserPreferences();
 
     const previousSelection = almacen.get('selectedPuzzleImage');
@@ -113,13 +111,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.location.href = 'juego.html';
             }
         });
-    }
-
-    function loadSavedAvatar() {
-        const savedAvatar = almacen.get('savedAvatarSVG');
-        if (savedAvatar && mascotContainer) {
-            mascotContainer.innerHTML = savedAvatar;
-        }
     }
 
     function loadUserPreferences() {

@@ -1,60 +1,19 @@
 document.addEventListener('DOMContentLoaded', () => {
 
+    // El avatar se dibuja con js/avatar.js (plantillas del código, nunca HTML guardado).
+    // Al cargar, la vista previa y el asistente pequeño ya muestran el avatar guardado, sin
+    // animación; la animación corta solo aparece al cambiar de avatar o de color aquí.
     const avatarPreviewContainer = document.getElementById('avatar-preview-container');
     const avatarOptions = document.querySelectorAll('.avatar-option');
     const btnSaveAvatar = document.getElementById('btn-save-avatar');
     const btnCancelAvatar = document.getElementById('btn-cancel-avatar');
-    const currentMiniMascot = document.getElementById('current-mini-mascot');
-
-    let tempAvatarHTML = '';
-
-    initAvatarSelection();
-
-    function initAvatarSelection() {
-        const savedAvatar = almacen.get('savedAvatarSVG');
-
-        if (savedAvatar) {
-            tempAvatarHTML = savedAvatar;
-        } else {
-            const firstOption = document.querySelector('.avatar-option[data-id="hero"] svg');
-            if (firstOption) {
-                tempAvatarHTML = firstOption.outerHTML;
-            }
-        }
-
-        updateLargePreview(tempAvatarHTML);
-
-        if (currentMiniMascot) {
-            currentMiniMascot.innerHTML = tempAvatarHTML;
-        }
-    }
 
     const optionsArray = Array.from(avatarOptions);
     const columnsPerRow = 4;
     const colorOptions = Array.from(document.querySelectorAll('.color-option'));
 
-    // Rellenos que forman el "color principal" de cada personaje (traje, metal o pelaje).
-    const MAIN_FILLS = [
-        'url(#globalSuitGradient)', 'url(#globalAltSuit)', 'url(#globalMetalGradient)', 'url(#globalDogFur)',
-        '#2563EB', '#1E40AF', '#10B981'
-    ];
-
-    let selectedOption = document.querySelector('.avatar-option.selected') || optionsArray[0];
-    let selectedColor = '';
-
-    // Construye el SVG del tipo elegido con el color elegido ('' = colores originales).
-    function buildAvatarHTML() {
-        const svg = selectedOption ? selectedOption.querySelector('svg') : null;
-        if (!svg) return '';
-        const copy = svg.cloneNode(true);
-        if (selectedColor) {
-            copy.querySelectorAll('[fill], [stroke]').forEach(el => {
-                if (MAIN_FILLS.includes(el.getAttribute('fill'))) el.setAttribute('fill', selectedColor);
-                if (MAIN_FILLS.includes(el.getAttribute('stroke'))) el.setAttribute('stroke', selectedColor);
-            });
-        }
-        return copy.outerHTML;
-    }
+    // Elección en curso (todavía sin guardar)
+    let choice = window.Avatar ? window.Avatar.getSaved() : { id: 'hero', color: '' };
 
     function markSelected(group, chosen) {
         group.forEach(o => {
@@ -63,30 +22,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function refreshAvatar() {
-        tempAvatarHTML = buildAvatarHTML();
-        updateLargePreview(tempAvatarHTML);
+    // Marca en los selectores la elección actual (al cargar y al volver con Atrás).
+    function syncSelectors() {
+        const option = optionsArray.find(o => o.dataset.id === choice.id) || optionsArray[0];
+        if (option) markSelected(optionsArray, option);
+        const color = colorOptions.find(o => (o.dataset.color || '') === choice.color) || colorOptions[0];
+        if (color) markSelected(colorOptions, color);
     }
 
-    // Recupera el tipo y el color guardados la última vez.
-    const savedId = almacen.get('savedAvatarId');
-    const savedColor = almacen.get('savedAvatarColor') || '';
-    const savedOption = optionsArray.find(o => o.dataset.id === savedId);
-    if (savedOption) {
-        selectedOption = savedOption;
-        markSelected(optionsArray, savedOption);
+    // Vista previa al cambiar: misma plantilla y una aparición breve (sin ella con movimiento reducido).
+    function showPreview() {
+        if (!avatarPreviewContainer || !window.Avatar) return;
+        window.Avatar.render(avatarPreviewContainer, choice);
+        avatarPreviewContainer.classList.remove('avatar-swap');
+        void avatarPreviewContainer.offsetWidth; // reinicia la animación
+        avatarPreviewContainer.classList.add('avatar-swap');
     }
-    const savedColorOption = colorOptions.find(o => o.dataset.color === savedColor);
-    if (savedColorOption) {
-        selectedColor = savedColor;
-        markSelected(colorOptions, savedColorOption);
-    }
+
+    syncSelectors();
 
     avatarOptions.forEach((option, index) => {
         option.addEventListener('click', () => {
-            selectedOption = option;
+            choice = { ...choice, id: option.dataset.id };
             markSelected(optionsArray, option);
-            refreshAvatar();
+            showPreview();
         });
 
         option.addEventListener('keydown', (e) => {
@@ -96,14 +55,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     colorOptions.forEach((option, index) => {
         option.addEventListener('click', () => {
-            selectedColor = option.dataset.color || '';
+            choice = { ...choice, color: option.dataset.color || '' };
             markSelected(colorOptions, option);
-            refreshAvatar();
+            showPreview();
         });
 
         option.addEventListener('keydown', (e) => {
             handleArrowNavigation(e, index, colorOptions, colorOptions.length);
         });
+    });
+
+    // Botón Atrás: la página vuelve de la caché; se descarta lo no guardado y se muestra lo guardado.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted || !window.Avatar) return;
+        choice = window.Avatar.getSaved();
+        syncSelectors();
+        if (btnSaveAvatar) { btnSaveAvatar.textContent = 'Guardar'; btnSaveAvatar.style.backgroundColor = ''; }
+        if (avatarPreviewContainer) {
+            avatarPreviewContainer.classList.remove('avatar-swap');
+            window.Avatar.render(avatarPreviewContainer, choice);
+        }
     });
 
     function handleArrowNavigation(e, currentIndex, items, columns) {
@@ -149,34 +120,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function updateLargePreview(svgContent) {
-        if (avatarPreviewContainer) {
-            avatarPreviewContainer.style.opacity = '0.5';
-            avatarPreviewContainer.style.transform = 'scale(0.95)';
-            
-            setTimeout(() => {
-                avatarPreviewContainer.innerHTML = svgContent;
-                avatarPreviewContainer.style.opacity = '1';
-                avatarPreviewContainer.style.transform = 'scale(1)';
-            }, 150);
-        }
-    }
-
     if (btnSaveAvatar) {
         btnSaveAvatar.addEventListener('click', () => {
-            if (tempAvatarHTML) {
-                almacen.set('savedAvatarSVG', tempAvatarHTML);
-                if (selectedOption) almacen.set('savedAvatarId', selectedOption.dataset.id);
-                almacen.set('savedAvatarColor', selectedColor);
-
-                const originalText = btnSaveAvatar.textContent;
-                btnSaveAvatar.textContent = "¡Guardado!";
-                btnSaveAvatar.style.backgroundColor = "var(--green-primary)";
-                
-                setTimeout(() => {
-                    window.location.href = 'ajustes.html';
-                }, 800);
-            }
+            if (window.Avatar) window.Avatar.save(choice);
+            btnSaveAvatar.textContent = "¡Guardado!";
+            btnSaveAvatar.style.backgroundColor = "var(--green-primary)";
+            setTimeout(() => {
+                window.location.href = 'ajustes.html';
+            }, 800);
         });
     }
 

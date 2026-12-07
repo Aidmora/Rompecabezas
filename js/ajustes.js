@@ -1,7 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
 
     loadSavedSettings();
-    loadSavedAvatar();
 
     const settingsForm = document.getElementById('settings-form');
     const previewGrid = document.getElementById('preview-grid-container');
@@ -113,15 +112,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (config.stimuli) setRadioValue('stimuli', config.stimuli);
             if (config.time) setRadioValue('time', config.time);
             if (config.tutorial) setRadioValue('tutorial', config.tutorial);
-        }
-    }
-
-    function loadSavedAvatar() {
-        const savedAvatar = almacen.get('savedAvatarSVG');
-        const mascotContainer = document.getElementById('global-mascot-container');
-        
-        if (savedAvatar && mascotContainer) {
-            mascotContainer.innerHTML = savedAvatar;
         }
     }
 

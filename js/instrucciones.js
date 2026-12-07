@@ -3,10 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBack = document.getElementById('btn-back-home');
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');
-    const mascotContainer = document.getElementById('global-mascot-container');
 
     loadUserPreferences();
-    loadSavedAvatar();
 
     const btnContinue = document.getElementById('btn-continue');
     if (btnContinue) {
@@ -35,13 +33,6 @@ document.addEventListener('DOMContentLoaded', () => {
         btnBack.addEventListener('click', () => {
             window.location.href = 'index.html';
         });
-    }
-
-    function loadSavedAvatar() {
-        const savedAvatar = almacen.get('savedAvatarSVG');
-        if (savedAvatar && mascotContainer) {
-            mascotContainer.innerHTML = savedAvatar;
-        }
     }
 
     function loadUserPreferences() {

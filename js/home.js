@@ -1,7 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
 
     loadUserPreferences();
-    loadSavedAvatar();
 
     const btnPlay = document.getElementById('btn-play');
     const btnSettings = document.getElementById('btn-settings');
@@ -191,16 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Lecturas del almacenamiento protegidas: si está bloqueado o dañado, el menú funciona igual.
-function loadSavedAvatar() {
-    try {
-        const savedAvatar = localStorage.getItem('savedAvatarSVG');
-        const mascotContainer = document.getElementById('global-mascot-container');
-        if (savedAvatar && mascotContainer) {
-            mascotContainer.innerHTML = savedAvatar;
-        }
-    } catch (err) { /* se queda el asistente por defecto */ }
-}
-
 function loadUserPreferences() {
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');

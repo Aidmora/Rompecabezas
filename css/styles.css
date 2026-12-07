@@ -3843,3 +3843,30 @@ h2 > .icon { margin-right: 8px; vertical-align: -0.2em; }
   height: 44px;
   stroke-width: 1.1;                       /* 1.1 × 44/24 = 2 px, como los demás íconos */
 }
+
+/* =========================================
+   38. ASISTENTE (AVATAR) SIN PARPADEO
+   js/avatar.js (cargado en el <head>) dibuja el avatar elegido en cada contenedor
+   data-avatar apenas el navegador lo lee. Mientras la página carga, los contenedores
+   quedan ocultos: nunca se ve primero el avatar anterior ni el de por defecto.
+   Sin transición en la carga; la animación solo al cambiar de avatar en Personalizar.
+   ========================================= */
+
+html.avatar-pending [data-avatar] { visibility: hidden; }
+
+/* Miniaturas de Personalizar: la misma plantilla del avatar, en pequeño */
+.avatar-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Cambio de avatar en Personalizar (no en la carga): aparición breve, ≤ 250 ms */
+.avatar-vector-large.avatar-swap svg { animation: avatarSwap 0.25s ease-out; }
+@keyframes avatarSwap {
+  from { opacity: 0.4; transform: scale(0.95); }
+  to   { opacity: 1;   transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-vector-large.avatar-swap svg { animation: none; }
+}
