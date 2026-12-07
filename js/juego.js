@@ -290,8 +290,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const overlay = document.getElementById('reference-overlay');
         if (!overlay || gameEnded) return;
         showOverlay(overlay, document.getElementById('btn-reference-close'));
-        speakAssistant('Así debe quedar.');
-        announceToScreenReader('Imagen de referencia abierta. Así debe quedar el rompecabezas. Presiona Escape para cerrar.');
+        window.Voz.decir('Así debe quedar.', {
+            interrumpir: true,
+            sr: 'Imagen de referencia abierta. Así debe quedar el rompecabezas. Presiona Escape para cerrar.'
+        });
         practiceAfter('reference-open');
     }
 
@@ -506,8 +508,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Presentación del nivel al empezar la partida (después del tutorial, si lo hubo).
     function introduceLevel() {
         // Una sola instrucción por mensaje; lo de girar se dice al tocar una pieza girada.
-        assistantSay('Arrastra cada pieza a su lugar.', 'move');
-        announceToScreenReader(`${levelLabel()}. ${keyboardHelpText()}`);
+        // En cola: si el tutorial acaba de felicitar, se dice después, sin cortarlo.
+        window.Voz.decir('Arrastra cada pieza a su lugar.', { icon: 'move', sr: `${levelLabel()}. ${keyboardHelpText()}` });
     }
 
     // Ayuda de teclado para el lector de pantalla (la voz del asistente nunca la lee).
@@ -812,9 +814,10 @@ document.addEventListener('DOMContentLoaded', () => {
     //  - srMessage: texto para el lector de pantalla (región aria-live); puede llevar
     //    teclas o estados técnicos que la voz del asistente nunca lee.
     //  - icon: ícono del globo según la acción pedida ('move' mover, 'rotate-cw' girar, 'check' acierto).
+    // Responde a una acción del niño: corta lo que se estaba diciendo (js/voz.js).
+    // Devuelve una promesa que se resuelve cuando termina la voz (o el tiempo de lectura).
     function giveFeedback(childMessage, srMessage = childMessage, icon = null) {
-        assistantSay(childMessage, icon);
-        announceToScreenReader(srMessage);
+        return window.Voz.decir(childMessage, { icon, sr: srMessage, interrumpir: true });
     }
 
     // Mensajes propios del juego al seleccionar, mover o girar. Durante el tutorial de práctica
@@ -824,10 +827,9 @@ document.addEventListener('DOMContentLoaded', () => {
         giveFeedback(childMessage, srMessage, icon);
     }
 
-    // El asistente habla al niño: actualiza la burbuja y, si hay estímulo auditivo, lo dice en voz alta.
+    // El asistente habla al niño sin anuncio extra (globo + voz si hay estímulo auditivo).
     function assistantSay(message, icon = null) {
-        updateMascotMessage(message, icon);
-        speakAssistant(message);
+        return window.Voz.decir(message, { icon, sr: false, interrumpir: true });
     }
 
     // Estímulo auditivo activo solo con "Solo Sonido" o "Visual y Sonido" en Ajustes.
@@ -1087,25 +1089,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Voz del asistente (Web Speech API): solo frases dirigidas al niño.
-    // Lo que va a announceToScreenReader nunca pasa por aquí.
-    function speakAssistant(message, onEnd) {
-        if (!audioEnabled() || !('speechSynthesis' in window)) return false;
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(message);
-        utterance.lang = 'es-ES';
-        utterance.rate = 0.9;
-        utterance.pitch = 1.0;
-        if (onEnd) {
-            utterance.onend = onEnd;
-            utterance.onerror = onEnd;
-        }
-        window.speechSynthesis.speak(utterance);
-        return true;
-    }
-
+    // La voz la maneja js/voz.js (cola, voz española fija, desbloqueo en el primer toque).
     function stopAssistantVoice() {
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        window.Voz.callar();
     }
 
     // --- Tutorial de práctica (HU-F01, HU-F09 CA3, HU-F04/F05/F06, HU-F10) ---
@@ -1129,7 +1115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const PRACTICE_REPEAT_MS = 8000;    // sin acción: se repite la instrucción y aparece la mano
     const PRACTICE_AUTO_MS = 20000;     // sin acción: el asistente lo hace ("Mira, así se hace")
     const PRACTICE_MAX_ATTEMPTS = 2;    // intentos fallidos antes de que lo haga el asistente
-    const PRACTICE_ADVANCE_MS = 1500;   // celebración antes del paso siguiente
+    const PRACTICE_PAUSE_AFTER_VOICE_MS = 500; // pausa tras terminar la felicitación, antes del paso siguiente
     // Felicitación distinta según la acción lograda (12 palabras o menos).
     const PRACTICE_CHEERS = {
         move: '¡Muy bien, la llevaste a su lugar!',
@@ -1343,10 +1329,15 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('practice-text').textContent = text;
         positionPractice({ scroll: true });
         if (practice.demo) return; // mientras el asistente hace la acción, no se repite la instrucción
-        updateMascotMessage(text, step.icon || null);
-        if (speakIt) speakAssistant(text);
-        announceToScreenReader(`Práctica, paso ${practice.step + 1} de ${PRACTICE_TOTAL}. ${text} ` +
-            `${markedPlacesText()} ${step.keys(practice.sub)} Para saltar la práctica, presiona Escape.`);
+        const srText = `Práctica, paso ${practice.step + 1} de ${PRACTICE_TOTAL}. ${text} ` +
+            `${markedPlacesText()} ${step.keys(practice.sub)} Para saltar la práctica, presiona Escape.`;
+        if (speakIt) {
+            // En cola: espera a que termine lo que el asistente esté diciendo (no lo corta).
+            window.Voz.decir(text, { icon: step.icon || null, sr: srText });
+        } else {
+            window.Voz.mostrar(text, { icon: step.icon || null });
+            announceToScreenReader(srText);
+        }
         const focusTarget = step.focus(practice.sub);
         if (focusTarget && !focusTarget.closest('[inert]')) focusTarget.focus({ preventScroll: true });
         restartPracticeTimers();
@@ -1375,8 +1366,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!practice || practice.busy) return;
         const step = PRACTICE_STEPS[practice.step];
         const text = step.text(practice.sub);
-        speakAssistant(text);
-        announceToScreenReader(`${text} ${markedPlacesText()} ${step.keys(practice.sub)}`);
+        window.Voz.decir(text, { icon: step.icon || null, sr: `${text} ${markedPlacesText()} ${step.keys(practice.sub)}` });
         playPracticeGesture();
     }
 
@@ -1514,9 +1504,16 @@ document.addEventListener('DOMContentLoaded', () => {
         cheer.classList.remove('hidden');
         // Mover y girar ya sonaron con el acierto del juego; la ayuda suena aquí.
         if (type === 'help') playSound('success');
-        giveFeedback(phrase, `${phrase} Pasamos al siguiente paso.`, 'check');
-        const next = practice.step + 1;
-        setTimeout(() => goToPracticeStep(next), PRACTICE_ADVANCE_MS);
+        // Se avanza cuando la voz termina de felicitar (o tras el tiempo de lectura si no hay voz),
+        // más una pausa corta: la felicitación nunca se corta. La celebración visual sigue mientras.
+        // Tras "Ayúdame" la felicitación espera en cola (no corta la explicación de la ayuda);
+        // tras mover o girar responde a la acción y corta la instrucción que estuviera sonando.
+        const step = practice.step;
+        window.Voz.decir(phrase, { icon: 'check', sr: `${phrase} Pasamos al siguiente paso.`, interrumpir: type !== 'help' })
+            .then(() => wait(PRACTICE_PAUSE_AFTER_VOICE_MS))
+            .then(() => {
+                if (practice && practice.step === step && practice.busy) goToPracticeStep(step + 1);
+            });
     }
 
     // "¡A jugar!", "Saltar" y Escape: termina la práctica y empieza (o retoma) la partida real.
@@ -1589,8 +1586,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function suggestHelp() {
         if (gameEnded || isPaused) return;
-        giveFeedback('¿Necesitas ayuda? Toca Ayúdame.',
-            '¿Necesitas ayuda? Usa el botón Ayúdame, debajo del tablero.');
+        // No responde a una acción: espera su turno en la cola, sin cortar nada.
+        window.Voz.decir('¿Necesitas ayuda? Toca Ayúdame.',
+            { sr: '¿Necesitas ayuda? Usa el botón Ayúdame, debajo del tablero.' });
     }
 
     // Progreso = hay más piezas bien colocadas que antes. Tocar, seleccionar o mover
@@ -1605,15 +1603,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Globo del asistente: texto y, si se indica, el ícono de la acción pedida
     // ('move' = mover, 'rotate-cw' = girar, el mismo del botón "Girar"; 'check' = acierto).
+    // Solo visual (sin voz ni anuncio); el globo, con su botón "Escuchar", lo arma js/voz.js.
     function updateMascotMessage(message, icon = null) {
-        if (!mascotText) return;
-        // Solo visual: los anuncios van por la única región aria-live (#screen-reader-announcer).
-        const text = document.createElement('span');
-        text.textContent = message;
-        mascotText.replaceChildren(text);
-        if (icon && window.iconSVG) {
-            mascotText.insertAdjacentHTML('afterbegin', window.iconSVG(icon, `icon--lg bubble-icon bubble-icon--${icon}`));
-        }
+        if (mascotText) window.Voz.mostrar(message, { icon });
     }
 
     function updateStatsWithoutAnnounce() {
@@ -1793,7 +1785,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const badge = timerDisplay ? timerDisplay.closest('.timer-badge') : null;
             if (badge) badge.classList.add('timer-warning');
             showTimeWarning(`¡Quedan ${secs} segundos!`);
-            giveFeedback(`¡Quedan ${secs} segundos! Tú puedes.`);
+            window.Voz.decir(`¡Quedan ${secs} segundos! Tú puedes.`); // en cola, sin cortar
         }
     }
 
@@ -1849,7 +1841,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const victoryMessage = `¡Felicidades! Completaste el rompecabezas en ${finalTime} con ${moves} movimientos. Tu puntaje es ${score} puntos en dificultad ${difficultyLabel}.`;
         playSound('victory');
-        giveFeedback("¡Lo lograste! ¡Eres un campeón!", victoryMessage);
+        // Pantalla final: el globo de la felicitación (con su botón "Escuchar").
+        window.Voz.decir('¡Lo lograste! ¡Eres un campeón!', {
+            bubble: document.querySelector('.victory-bubble'),
+            sr: victoryMessage,
+            interrumpir: true
+        });
     }
 
     // --- Confirmaciones propias del juego (reemplazan a confirm()) ---

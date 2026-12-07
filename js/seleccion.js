@@ -3,7 +3,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBack = document.getElementById('btn-back');
     const btnContinue = document.getElementById('btn-continue');
     const imageCards = document.querySelectorAll('.image-card');
-    const mascotText = document.getElementById('mascot-text');
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');
 
@@ -25,12 +24,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         card.addEventListener('click', () => {
             selectCard(card, imgUrl);
-
-            if (mascotText) {
-                const message = "¡Excelente elección! Esa imagen quedará genial.";
-                mascotText.textContent = message;
-                mascotText.setAttribute('aria-label', `Mensaje del asistente: ${message}`);
-            }
+            // Globo, voz y anuncio con el módulo común; responde al toque, así que corta lo anterior.
+            const name = card.querySelector('.card-label')?.textContent.trim();
+            window.Voz.decir(`¡Excelente elección! ${name ? name + '.' : ''} Ahora toca Continuar.`, { interrumpir: true });
         });
 
         card.addEventListener('keydown', (e) => {

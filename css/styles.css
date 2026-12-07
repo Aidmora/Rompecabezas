@@ -3906,3 +3906,36 @@ html.avatar-pending [data-avatar] { visibility: hidden; }
 }
 .speech-bubble .bubble-icon--rotate-cw { color: #B45309; }  /* el color del botón "Girar" (5.0:1) */
 .speech-bubble .bubble-icon--check { color: #15803D; }      /* el verde de "correcto" (5.0:1) */
+
+/* =========================================
+   40. GLOBO DEL ASISTENTE CON "ESCUCHAR" (HU-F11 CA3)
+   js/voz.js arma cada globo: ícono de la acción (opcional), texto y botón "Escuchar"
+   que repite el último mensaje. El globo no es aria-live: el texto se anuncia una sola
+   vez por #screen-reader-announcer.
+   ========================================= */
+
+.speech-bubble .bubble-text { display: block; }
+.speech-bubble .bubble-icon-slot:empty { display: none; }
+
+.btn-escuchar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 16px;
+  border: 2px solid var(--sec-blue);          /* #2563EB sobre blanco: 5.2:1 */
+  border-radius: 999px;
+  background: #fff;
+  color: var(--sec-blue-dark);                /* #1E40AF sobre blanco: 8.7:1 */
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;                       /* el área de la mascota no recibe toques; el botón sí */
+}
+.btn-escuchar:hover { background: var(--sec-blue-soft); }
+/* En el juego la mascota está a escala 0.9: el botón se agranda para seguir midiendo ≥ 44 px en pantalla */
+.game-mascot .btn-escuchar { min-width: 49px; min-height: 49px; }

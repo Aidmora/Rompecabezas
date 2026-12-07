@@ -10,20 +10,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const menuButtons = [btnPlay, btnSettings, btnInstructions, btnExit].filter(btn => btn !== null);
     setupArrowNavigation(menuButtons);
 
-    // --- Asistente del menú: texto en la burbuja y voz si el estímulo elegido incluye sonido ---
+    // --- Asistente del menú: globo, voz y anuncios con el módulo común js/voz.js ---
 
-    const mascotText = document.getElementById('mascot-text');
-    const announcer = document.getElementById('screen-reader-announcer');
-    const GREETING = '¡Hola, héroe! Estoy listo para ayudarte. ¡Elige tu misión y empecemos la aventura!';
-
-    function audioEnabled() {
-        try {
-            const config = JSON.parse(localStorage.getItem('puzzleConfig') || '{}');
-            return config.stimuli === 'sound' || config.stimuli === 'mixed';
-        } catch (err) {
-            return false;
-        }
-    }
+    const GREETING = '¡Hola, héroe! Elige qué quieres hacer.';
+    const Voz = window.Voz;
 
     // Ajuste de Ajustes "Mostrar el tutorial al iniciar": activado salvo que se haya elegido "No".
     function tutorialSettingOn() {
@@ -35,28 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function speak(text) {
-        if (!audioEnabled() || !('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'es-ES';
-        utterance.rate = 0.9;
-        window.speechSynthesis.speak(utterance);
-    }
-
-    function stopSpeaking() {
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    }
-
-    function setBubble(text) {
-        if (mascotText) mascotText.textContent = text;
-    }
-
-    function announce(text) {
-        if (!announcer) return;
-        announcer.textContent = '';
-        setTimeout(() => { announcer.textContent = text; }, 100);
-    }
+    // Cada paso del recorrido responde al botón "Siguiente": corta lo anterior. El anuncio largo
+    // (con las teclas) lo hace el componente, así que la voz no se anuncia de nuevo (sr: false).
+    const speak = (text) => Voz.decir(text, { sr: false, interrumpir: true });
 
     // --- Recorrido del menú (componente común js/tutorial.js) ---
     // La primera vez que se abre el juego, o con index.html?recorrido=1 desde Instrucciones.
@@ -79,13 +50,12 @@ document.addEventListener('DOMContentLoaded', () => {
         lastLabel: '¡Listo!',
         lastIcon: 'check',
         speak,
-        stopSpeaking,
-        announce,
-        onStep: setBubble,
+        stopSpeaking: () => Voz.callar(),
+        announce: (text) => Voz.anunciar(text),
         extraAnnouncement: (index) => index === 0 ? ' Con teclado, usa las flechas para moverte por el menú.' : '',
         onFinish: () => {
-            setBubble(GREETING);
-            speak(GREETING);
+            // El saludo espera a que termine el recorrido: nunca habla encima de él.
+            Voz.decir(GREETING, { interrumpir: true });
             if (btnPlay) btnPlay.focus();
         }
     }) : null;
@@ -95,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Los botones del menú entran con una animación: al terminar, el resaltado se recoloca.
         menuButtons.forEach(btn => btn.addEventListener('animationend', () => menuTutorial.reposition()));
     } else {
-        speak(GREETING);
+        Voz.decir(GREETING); // si el navegador bloquea la voz, se dice en el primer toque o tecla
     }
 
     if (btnPlay) {
