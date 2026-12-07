@@ -400,9 +400,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Barra de instrucción sobre el tablero: la misma forma de jugar en todos los niveles.
         const boardInstruction = document.getElementById('board-instruction');
         if (boardInstruction) {
-            boardInstruction.textContent = hasRotation
-                ? 'Arrastra o toca una pieza. Si está girada, usa Girar'
-                : 'Arrastra una pieza, o tócala y luego toca su lugar';
+            // Una sola instrucción; girar se pide al tocar una pieza que está de lado.
+            boardInstruction.textContent = 'Arrastra cada pieza a su lugar';
         }
 
         // Estructura de cuadrícula accesible: grid > row > gridcell. Las filas usan
@@ -506,9 +505,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Presentación del nivel al empezar la partida (después del tutorial, si lo hubo).
     function introduceLevel() {
-        assistantSay(config.difficulty === 'hard'
-            ? 'Arrastra las piezas. Si una está girada, tócala y usa Girar.'
-            : 'Arrastra cada pieza a su lugar, o tócala y toca su lugar.');
+        // Una sola instrucción por mensaje; lo de girar se dice al tocar una pieza girada.
+        assistantSay('Arrastra cada pieza a su lugar.', 'move');
         announceToScreenReader(`${levelLabel()}. ${keyboardHelpText()}`);
     }
 
@@ -574,10 +572,17 @@ document.addEventListener('DOMContentLoaded', () => {
         setSelection(piece);
         const rot = parseInt(piece.dataset.currentRotation) || 0;
         const rotatedText = rot === 0 ? '' : `, girada ${rot} grados`;
-        const rotateHelp = rot === 0 ? '' : ' Presiona R o el botón Girar para girarla.';
-        giveFeedback(rot === 0 ? '¡Bien! Ahora toca dónde va.' : 'Toca dónde va, o usa Girar.',
-            `Pieza ${pieceNumberOf(piece)} seleccionada${rotatedText}. ` +
-            `Muévete con las flechas y presiona Enter en otra casilla para moverla.${rotateHelp} Escape cancela.`);
+        // Una sola instrucción: si está girada, primero girar; si está derecha, ponerla en su lugar.
+        if (rot !== 0) {
+            engineFeedback('Esta pieza está de lado. Toca Girar.',
+                `Pieza ${pieceNumberOf(piece)} seleccionada${rotatedText}. Está de lado: presiona R o el botón Girar. Escape cancela.`,
+                'rotate-cw');
+        } else {
+            engineFeedback('Ahora toca donde quieres ponerla.',
+                `Pieza ${pieceNumberOf(piece)} seleccionada. Muévete con las flechas y presiona Enter en otra casilla para ponerla ahí. Escape cancela.`,
+                'move');
+        }
+        practiceAfter('select', piece);
     }
 
     function deselectPiece() {
@@ -751,18 +756,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Validación inmediata: girar nunca muestra equis, solo confirma el acierto.
         const result = validatePiece(piece, false);
+        const number = pieceNumberOf(piece);
         if (result === 'correct') {
             playSound('success');
-            giveFeedback('¡Muy bien! Esa pieza está en su lugar.');
+            engineFeedback('¡Muy bien, ya está derecha!', `¡Muy bien! La pieza ${number} ya está derecha y en su lugar.`, 'check');
             if (selectedPiece === piece) setSelection(null);
             noteProgress();
             checkCompletion();
+        } else if (currentRot !== 0) {
+            // Sigue de lado: la misma acción otra vez.
+            engineFeedback('Una vez más.', `Pieza ${number} girada ${currentRot} grados. Una vez más: presiona R o el botón Girar.`, 'rotate-cw');
+            updateRotateButton();
+        } else if (selectedPiece === piece) {
+            // Ya derecha y todavía elegida: lo siguiente es ponerla en su lugar.
+            engineFeedback('Ahora toca donde quieres ponerla.',
+                `Pieza ${number} derecha. Muévete con las flechas y presiona Enter en otra casilla para ponerla ahí.`, 'move');
+            updateRotateButton(); // se oculta: la pieza ya está derecha
         } else {
-            const rotationText = currentRot === 0 ? 'ya está derecha' : `girada ${currentRot} grados`;
-            announceToScreenReader(`Pieza ${pieceNumberOf(piece)} girada, ${rotationText}.`);
-            updateRotateButton(); // se oculta si la pieza quedó derecha
+            engineFeedback('¡Ya está derecha!', `Pieza ${number} derecha.`, 'check');
+            updateRotateButton();
         }
-        practiceAfter('rotate');
+        practiceAfter('rotate', piece);
     }
 
     // Comprueba posición y orientación de una pieza y la marca al instante.
@@ -797,14 +811,22 @@ document.addEventListener('DOMContentLoaded', () => {
     //  - childMessage: frase corta y positiva para el niño (burbuja + voz del asistente).
     //  - srMessage: texto para el lector de pantalla (región aria-live); puede llevar
     //    teclas o estados técnicos que la voz del asistente nunca lee.
-    function giveFeedback(childMessage, srMessage = childMessage) {
-        assistantSay(childMessage);
+    //  - icon: ícono del globo según la acción pedida ('move' mover, 'rotate-cw' girar, 'check' acierto).
+    function giveFeedback(childMessage, srMessage = childMessage, icon = null) {
+        assistantSay(childMessage, icon);
         announceToScreenReader(srMessage);
     }
 
+    // Mensajes propios del juego al seleccionar, mover o girar. Durante el tutorial de práctica
+    // no se dicen: el tutorial da su propia instrucción (una sola acción por mensaje).
+    function engineFeedback(childMessage, srMessage = childMessage, icon = null) {
+        if (practice) return;
+        giveFeedback(childMessage, srMessage, icon);
+    }
+
     // El asistente habla al niño: actualiza la burbuja y, si hay estímulo auditivo, lo dice en voz alta.
-    function assistantSay(message) {
-        updateMascotMessage(message);
+    function assistantSay(message, icon = null) {
+        updateMascotMessage(message, icon);
         speakAssistant(message);
     }
 
@@ -888,20 +910,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (result === 'correct') {
             playSound('success');
-            giveFeedback('¡Muy bien! Esa pieza está en su lugar.');
+            engineFeedback('¡Muy bien, la llevaste a su lugar!',
+                `¡Muy bien! La pieza ${pieceNumberOf(piece)} está en su lugar.`, 'check');
         } else if (result === 'rotate') {
-            giveFeedback('¡Casi! Tócala y usa el botón Girar.',
-                '¡Casi! La pieza está en su lugar pero girada. Presiona R para girarla.');
+            // En su lugar pero de lado: una sola acción (tocarla); al tocarla se le pide "Girar".
+            engineFeedback('¡Casi! Ahora tócala para girarla.',
+                '¡Casi! La pieza está en su lugar pero de lado. Presiona Enter sobre ella y luego R para girarla.', 'rotate-cw');
         } else {
             // Error amable (HU-F08 CA2): sonido suave y frase positiva, sin "no".
-            playSound('error');
-            giveFeedback('¡Buen intento! Prueba en otro lugar.',
+            if (!practice) playSound('error'); // en la práctica no suena: lo decide el tutorial
+            engineFeedback('¡Buen intento! Prueba en otro lugar.',
                 'Esa casilla no es la suya. ¡Buen intento! Prueba en otro lugar.');
         }
 
         noteProgress(); // el intercambio también pudo dejar bien colocada la otra pieza
         checkCompletion();
-        practiceAfter('move');
+        practiceAfter('move', piece);
         return true;
     }
 
@@ -1090,22 +1114,32 @@ document.addEventListener('DOMContentLoaded', () => {
     // showHelp y openReference/closeReference, que avisan a practiceAfter(). Al terminar (o al
     // saltar) empieza la partida real con la configuración elegida.
     //
-    // Tablero de práctica (casilla → pieza, giro): las piezas 0 y 1 están cruzadas (paso 1: arrastrar),
-    // las 2 y 3 también (paso 2: tocar y tocar); la 2 está girada 270° (paso 3: un "Girar" la endereza)
-    // y la 3 queda girada 180° para que "Ayúdame" tenga algo que mostrar (paso 4).
+    // Tablero de práctica (casilla → pieza, giro), pensado para que cada paso pida UNA sola acción:
+    //  - Paso 1: la pieza 0 (casilla 2) se arrastra a la casilla 0; la pieza 1 pasa a la casilla 2.
+    //  - Paso 2: la pieza 1 está derecha (no aparece "Girar"); se toca y luego la casilla 1.
+    //    La pieza 2 cae así en su lugar, pero de lado (180°).
+    //  - Paso 3: la pieza 2 ya está en su lugar; solo falta girarla (dos veces: "Una vez más").
+    //  - Paso 4: la pieza 3 sigue de lado (90°) para que "Ayúdame" tenga algo que mostrar.
 
     const PRACTICE_LAYOUT = [
-        { correctIndex: 1, rotation: 0 }, { correctIndex: 0, rotation: 0 },
-        { correctIndex: 3, rotation: 180 }, { correctIndex: 2, rotation: 270 }
+        { correctIndex: 1, rotation: 0 }, { correctIndex: 2, rotation: 180 },
+        { correctIndex: 0, rotation: 0 }, { correctIndex: 3, rotation: 90 }
     ];
     const PRACTICE_TOTAL = 5;
     const PRACTICE_REPEAT_MS = 8000;    // sin acción: se repite la instrucción y aparece la mano
     const PRACTICE_AUTO_MS = 20000;     // sin acción: el asistente lo hace ("Mira, así se hace")
     const PRACTICE_MAX_ATTEMPTS = 2;    // intentos fallidos antes de que lo haga el asistente
     const PRACTICE_ADVANCE_MS = 1500;   // celebración antes del paso siguiente
-    const PRACTICE_CHEERS = ['¡Muy bien!', '¡Excelente!', '¡Lo lograste!'];
+    // Felicitación distinta según la acción lograda (12 palabras o menos).
+    const PRACTICE_CHEERS = {
+        move: '¡Muy bien, la llevaste a su lugar!',
+        rotate: '¡Muy bien, ya está derecha!',
+        help: '¡Muy bien, ya sabes pedir ayuda!'
+    };
     const KEYS_MOVE = 'Con teclado: ve con las flechas a la pieza azul, presiona Enter, ' +
         've con las flechas hasta el lugar amarillo y presiona Enter otra vez.';
+    const KEYS_SELECT = 'Con teclado: ve con las flechas a la pieza azul y presiona Enter.';
+    const KEYS_PLACE = 'Ahora ve con las flechas hasta el lugar amarillo y presiona Enter.';
 
     const practiceLayer = document.getElementById('practice-layer');
     const practiceSpot = document.getElementById('practice-spotlight');
@@ -1128,11 +1162,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const practicePiece = (i) => document.getElementById(`piece-${i}`);
     const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Pasos: qué resaltar, qué decir, qué cuenta como hecho y cómo lo hace el asistente.
+    // Pasos: qué resaltar, qué decir (una sola acción por mensaje), qué decir al tocar la pieza
+    // azul, qué cuenta como hecho y cómo lo hace el asistente. icon = ícono del globo.
     const PRACTICE_STEPS = [
         {   // 1. Arrastrar (HU-F04)
+            icon: 'move',
+            marked: () => practicePiece(0),
             text: () => 'Arrastra la pieza azul hasta el lugar amarillo.',
             keys: () => KEYS_MOVE,
+            selectedText: '¡Bien! Ahora toca el lugar amarillo.',
+            selectedKeys: KEYS_PLACE,
             spot: () => workspaceElement,
             focus: () => practicePiece(0),
             mark: () => markHint(practicePiece(0), slots[0]),
@@ -1140,23 +1179,31 @@ document.addEventListener('DOMContentLoaded', () => {
             done: () => practicePiece(0).parentElement === slots[0],
             demo: async () => { movePieceToSlot(practicePiece(0), slots[0]); }
         },
-        {   // 2. Tocar la pieza y luego su lugar (HU-F06)
-            text: () => 'Toca la pieza azul y luego el lugar amarillo.',
-            keys: () => KEYS_MOVE,
+        {   // 2. Tocar la pieza y luego su lugar (HU-F06). La pieza está derecha: no hay "Girar".
+            icon: 'move',
+            marked: () => practicePiece(1),
+            text: () => 'Toca la pieza azul.',
+            keys: () => KEYS_SELECT,
+            selectedText: '¡Bien! Ahora toca el lugar amarillo.',
+            selectedKeys: KEYS_PLACE,
             spot: () => workspaceElement,
-            focus: () => practicePiece(2),
-            mark: () => markHint(practicePiece(2), slots[2]),
-            gesture: () => ({ type: 'tap2', from: practicePiece(2), to: slots[2] }),
-            done: () => practicePiece(2).parentElement === slots[2],
+            focus: () => practicePiece(1),
+            mark: () => markHint(practicePiece(1), slots[1]),
+            gesture: () => ({ type: 'tap2', from: practicePiece(1), to: slots[1] }),
+            done: () => practicePiece(1).parentElement === slots[1],
             demo: async () => {
-                setSelection(practicePiece(2));
+                setSelection(practicePiece(1));
                 await wait(700);
-                if (practice) moveSelectedTo(slots[2]);
+                if (practice) moveSelectedTo(slots[1]);
             }
         },
-        {   // 3. Tocar la pieza girada y luego "Girar" (HU-F05)
-            text: () => 'Toca la pieza azul y luego el botón Girar.',
-            keys: () => 'Con teclado: ve con las flechas a la pieza azul y presiona R para girarla.',
+        {   // 3. Girar (HU-F05). La pieza ya está en su lugar: la única acción posible es girar.
+            icon: 'rotate-cw',
+            marked: () => practicePiece(2),
+            text: () => 'La pieza azul está de lado. Tócala.',
+            keys: () => 'Con teclado: ve con las flechas a la pieza azul y presiona R.',
+            selectedText: 'Ahora toca el botón Girar.',
+            selectedKeys: 'Presiona R o el botón Girar.',
             spot: () => workspaceElement,
             focus: () => practicePiece(2),
             mark: () => markHint(practicePiece(2), null),
@@ -1164,8 +1211,10 @@ document.addEventListener('DOMContentLoaded', () => {
             done: () => practicePiece(2).classList.contains('correct'),
             demo: async () => {
                 setSelection(practicePiece(2));
-                await wait(700);
-                if (practice) rotatePiece(practicePiece(2));
+                for (let i = 0; i < 4 && practice && !practicePiece(2).classList.contains('correct'); i++) {
+                    await wait(800);
+                    if (practice) rotatePiece(practicePiece(2));
+                }
             }
         },
         {   // 4. "¿Cómo debe quedar?" y "Ayúdame" (HU-F09, HU-F10), en tres partes
@@ -1294,7 +1343,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('practice-text').textContent = text;
         positionPractice({ scroll: true });
         if (practice.demo) return; // mientras el asistente hace la acción, no se repite la instrucción
-        updateMascotMessage(text);
+        updateMascotMessage(text, step.icon || null);
         if (speakIt) speakAssistant(text);
         announceToScreenReader(`Práctica, paso ${practice.step + 1} de ${PRACTICE_TOTAL}. ${text} ` +
             `${markedPlacesText()} ${step.keys(practice.sub)} Para saltar la práctica, presiona Escape.`);
@@ -1383,27 +1432,65 @@ document.addEventListener('DOMContentLoaded', () => {
         await PRACTICE_STEPS[stepIndex].demo();
     }
 
-    // Aviso de las funciones del juego: 'move', 'rotate', 'help', 'reference-open', 'reference-close'.
-    function practiceAfter(type) {
+    // Repite con calma la instrucción del paso (sin contarlo como error).
+    function repeatPracticeCalmly() {
+        if (!practice) return;
+        const step = PRACTICE_STEPS[practice.step];
+        const text = step.text(practice.sub);
+        giveFeedback(text, `${text} ${markedPlacesText()} ${step.keys(practice.sub)}`, step.icon || null);
+        restartPracticeTimers();
+    }
+
+    // Aviso de las funciones del juego: 'select', 'move', 'rotate', 'help', 'reference-open',
+    // 'reference-close'. En la práctica el juego no habla por su cuenta (engineFeedback): habla aquí.
+    function practiceAfter(type, piece) {
         if (!practice || practice.busy) return;
         const index = practice.step;
 
         if (index <= 2) {
+            const step = PRACTICE_STEPS[index];
+            const marked = step.marked();
+
+            // Tocar la pieza azul: una sola instrucción nueva. Tocar otra: se suelta y se repite.
+            if (type === 'select') {
+                if (piece === marked) {
+                    giveFeedback(step.selectedText, `${step.selectedText} ${markedPlacesText()} ${step.selectedKeys}`, step.icon);
+                    restartPracticeTimers();
+                } else {
+                    setSelection(null);
+                    repeatPracticeCalmly();
+                }
+                return;
+            }
             if (type !== 'move' && type !== 'rotate') return;
-            if (PRACTICE_STEPS[index].done()) { celebratePractice(); return; }
-            // Acción equivocada: mensaje amable, sin rojo, y la pieza vuelve a su lugar.
+            if (step.done()) { celebratePractice(type); return; }
+
+            // Paso de girar: un giro de la pieza azul que todavía no la endereza es progreso.
+            if (index === 2 && type === 'rotate' && piece === marked) {
+                practice.snapshot = readArrangement();
+                giveFeedback('Una vez más.', 'Una vez más. Presiona R o el botón Girar.', 'rotate-cw');
+                restartPracticeTimers();
+                return;
+            }
+
+            // Lo pedido salió mal (la pieza azul fue a otro lugar): "Casi" y cuenta como intento.
+            // Cualquier otra acción (otra pieza, girar en un paso de mover): no es error; se repite
+            // con calma la instrucción. En los dos casos el tablero vuelve a como estaba.
+            const wrongTry = index <= 1 && type === 'move' && piece === marked;
             practice.busy = true;
-            practice.attempts++;
             clearPracticeTimers();
-            assistantSay('Casi, inténtalo otra vez.');
-            announceToScreenReader(`Casi, inténtalo otra vez. La pieza vuelve a su lugar. ${PRACTICE_STEPS[index].keys(0)}`);
+            if (wrongTry) {
+                practice.attempts++;
+                giveFeedback('Casi, inténtalo otra vez.', 'Casi, inténtalo otra vez. La pieza vuelve a su lugar.', step.icon);
+            }
             setTimeout(() => {
                 if (!practice) return;
                 applyArrangement(practice.snapshot);
-                PRACTICE_STEPS[index].mark();
+                step.mark();
                 practice.busy = false;
-                if (practice.attempts >= PRACTICE_MAX_ATTEMPTS) practiceDemo();
-                else restartPracticeTimers();
+                if (wrongTry && practice.attempts >= PRACTICE_MAX_ATTEMPTS) practiceDemo();
+                else if (wrongTry) restartPracticeTimers();
+                else repeatPracticeCalmly();
             }, 900);
         } else if (index === 3) {
             if (type === 'reference-open' && practice.sub === 0) { practice.sub = 1; showPracticeInstruction({ speakIt: false }); }
@@ -1411,23 +1498,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 practice.sub = 2;
                 showPracticeInstruction({ speakIt: true });
             }
-            else if (type === 'help' && practice.sub === 2) celebratePractice();
+            else if (type === 'help' && practice.sub === 2) celebratePractice('help');
         }
     }
 
-    function celebratePractice() {
+    // Felicitación distinta para cada acción: mover, girar o pedir ayuda.
+    function celebratePractice(type) {
         if (!practice) return;
         practice.busy = true;
         clearPracticeTimers();
         hidePracticeHand();
-        const phrase = PRACTICE_CHEERS[Math.floor(Math.random() * PRACTICE_CHEERS.length)];
+        const phrase = PRACTICE_CHEERS[type] || PRACTICE_CHEERS.move;
         const cheer = document.getElementById('practice-cheer');
         cheer.querySelector('.practice-cheer-text').textContent = phrase;
         cheer.classList.remove('hidden');
-        // Los pasos 1 y 3 ya sonaron con el acierto del juego; aquí suena en los demás.
-        if (practice.step === 1 || practice.step === 3) playSound('success');
-        assistantSay(phrase);
-        announceToScreenReader(`${phrase} Pasamos al siguiente paso.`);
+        // Mover y girar ya sonaron con el acierto del juego; la ayuda suena aquí.
+        if (type === 'help') playSound('success');
+        giveFeedback(phrase, `${phrase} Pasamos al siguiente paso.`, 'check');
         const next = practice.step + 1;
         setTimeout(() => goToPracticeStep(next), PRACTICE_ADVANCE_MS);
     }
@@ -1516,10 +1603,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function updateMascotMessage(message) {
-        if (mascotText) {
-            // Solo texto visible: los anuncios van por la única región aria-live (#screen-reader-announcer).
-            mascotText.textContent = message;
+    // Globo del asistente: texto y, si se indica, el ícono de la acción pedida
+    // ('move' = mover, 'rotate-cw' = girar, el mismo del botón "Girar"; 'check' = acierto).
+    function updateMascotMessage(message, icon = null) {
+        if (!mascotText) return;
+        // Solo visual: los anuncios van por la única región aria-live (#screen-reader-announcer).
+        const text = document.createElement('span');
+        text.textContent = message;
+        mascotText.replaceChildren(text);
+        if (icon && window.iconSVG) {
+            mascotText.insertAdjacentHTML('afterbegin', window.iconSVG(icon, `icon--lg bubble-icon bubble-icon--${icon}`));
         }
     }
 
@@ -1589,11 +1682,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Los mismos colores y palabras que en el tutorial: pieza azul, lugar amarillo.
         if (onlyRotate) {
-            giveFeedback('La pieza azul ya está en su lugar. ¡Solo gírala!',
-                `Ayuda: ${markedPlacesText()} Ya está en su lugar; solo falta girarla con R o el botón Girar.`);
+            giveFeedback('La pieza azul está de lado. Tócala para girarla.',
+                `Ayuda: ${markedPlacesText()} Ya está en su lugar; solo falta girarla con R o el botón Girar.`, 'rotate-cw');
         } else {
             giveFeedback('Lleva la pieza azul al lugar amarillo.',
-                `Ayuda: ${markedPlacesText()} Lleva la pieza azul al lugar amarillo.`);
+                `Ayuda: ${markedPlacesText()} Lleva la pieza azul al lugar amarillo.`, 'move');
         }
         practiceAfter('help');
     }
