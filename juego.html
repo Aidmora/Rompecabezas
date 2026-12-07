@@ -345,29 +345,12 @@
         </div>
     </div>
 
-    <!-- Tutorial guiado (HU-F01): fuera de main y header, que quedan inertes mientras está abierto.
-         El foco de luz solo dibuja: el elemento resaltado se ve aunque no se pueda tocar. -->
-    <div id="tutorial-overlay" class="tutorial-overlay hidden" aria-hidden="true">
-        <div id="tutorial-spotlight" class="tutorial-spotlight" aria-hidden="true"></div>
-        <div id="tutorial-card" class="tutorial-card" role="dialog" aria-modal="true"
-            aria-labelledby="tutorial-step" aria-describedby="tutorial-text" tabindex="-1">
-            <p id="tutorial-step" class="tutorial-step">Paso 1 de 4</p>
-            <p id="tutorial-text" class="tutorial-text"></p>
-            <div class="tutorial-actions">
-                <button id="btn-tutorial-skip" class="dialog-btn dialog-btn-secondary" type="button">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-skip-forward"></use></svg> Saltar
-                </button>
-                <button id="btn-tutorial-next" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
-                    <svg class="icon icon--lg tutorial-next-icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
-                    <span class="tutorial-next-label">Siguiente</span>
-                </button>
-            </div>
-        </div>
-    </div>
+    <!-- El tutorial guiado (HU-F01) lo crea js/tutorial.js al final del body, fuera de main y header -->
 
     <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
 
     <script src="js/iconos.js"></script>
+    <script src="js/tutorial.js"></script>
     <script src="js/juego.js"></script>
 </body>
 

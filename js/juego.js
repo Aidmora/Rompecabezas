@@ -55,13 +55,10 @@ document.addEventListener('DOMContentLoaded', () => {
     initGame();
     loadSavedAvatar(); 
 
-    // Lectura y escritura del almacenamiento local siempre protegidas: si el navegador lo
-    // bloquea (modo privado, permisos), el juego sigue con los valores por defecto.
+    // Lectura del almacenamiento local siempre protegida: si el navegador lo bloquea
+    // (modo privado, permisos), el juego sigue con los valores por defecto.
     function storageGet(key) {
         try { return localStorage.getItem(key); } catch (err) { return null; }
-    }
-    function storageSet(key, value) {
-        try { localStorage.setItem(key, value); } catch (err) { /* sin almacenamiento: no se recuerda */ }
     }
 
     function initGame() {
@@ -86,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         window.addEventListener('resize', () => {
             setupBoardDimensions();
-            positionTutorial();
+            if (gameTutorial) gameTutorial.reposition(); // el tablero cambió de tamaño
         });
     }
 
@@ -1064,44 +1061,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Tutorial guiado (HU-F01, HU-F09 CA3) ---
-    // Aparece la primera vez que se entra al juego (o con juego.html?tutorial=1 desde la pantalla
-    // de Instrucciones) y se repite desde "Instrucciones" en el menú lateral.
-    // Cada paso resalta un elemento real: un "foco" transparente con una sombra enorme oscurece
-    // el resto. El resaltado es solo visual, así que se ve bien aunque el fondo esté inerte.
+    // Componente común en js/tutorial.js. Aparece la primera vez que se entra al juego (o con
+    // juego.html?tutorial=1 desde la pantalla de Instrucciones) y se repite desde "Instrucciones"
+    // en el menú lateral; a mitad de partida congela el tiempo, como la pausa.
 
-    const TUTORIAL_KEY = 'rompecabezas.tutorialVisto';
-    const TUTORIAL_STEPS = [
-        { target: 'game-workspace', text: 'Arrastra o toca las piezas para armar la figura.' },
-        { target: 'btn-reference', text: 'Toca aquí para ver la figura completa.' },
-        { target: 'btn-help', text: '¿Te trabaste? Toca aquí y te ayudo.' },
-        { target: 'btn-menu-toggle', text: 'Aquí puedes pausar, ver instrucciones o salir.' }
-    ];
-    const tutorialOverlay = document.getElementById('tutorial-overlay');
-    const tutorialSpotlight = document.getElementById('tutorial-spotlight');
-    const tutorialCard = document.getElementById('tutorial-card');
-    const btnTutorialNext = document.getElementById('btn-tutorial-next');
-    const btnTutorialSkip = document.getElementById('btn-tutorial-skip');
+    const gameTutorial = window.createTutorial ? window.createTutorial({
+        steps: [
+            { target: 'game-workspace', text: 'Arrastra o toca las piezas para armar la figura.' },
+            { target: 'btn-reference', text: 'Toca aquí para ver la figura completa.' },
+            { target: 'btn-help', text: '¿Te trabaste? Toca aquí y te ayudo.' },
+            { target: 'btn-menu-toggle', text: 'Aquí puedes pausar, ver instrucciones o salir.' }
+        ],
+        storageKey: 'rompecabezas.tutorialVisto',
+        queryParam: 'tutorial',
+        inertSelector: 'body > .skip-link, body > header, body > main, body > aside',
+        lastLabel: '¡A jugar!',
+        lastIcon: 'play',
+        speak: (text) => speakAssistant(text),           // solo si el estímulo incluye sonido
+        stopSpeaking: stopAssistantVoice,
+        announce: announceToScreenReader,                 // la única región aria-live del juego
+        onStep: updateMascotMessage,
+        // En el primer paso, el lector de pantalla oye además cómo se juega con teclado.
+        extraAnnouncement: (index) => index === 0 ? ` Con teclado: ${keyboardHelpText()}` : '',
+        onFinish: ({ context }) => finishTutorial(context)
+    }) : null;
     const btnInstructionsMenu = document.getElementById('btn-instructions-menu');
-    let tutorial = null; // { step, firstTime, timerWasRunning } mientras está abierto
 
     function shouldShowTutorial() {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('tutorial') === '1') {
-            // Se quita el parámetro: "Jugar de nuevo" (recargar) no lo repite.
-            params.delete('tutorial');
-            const query = params.toString();
-            history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
-            return true;
-        }
-        return storageGet(TUTORIAL_KEY) !== '1';
+        return !!gameTutorial && gameTutorial.shouldShow();
     }
 
     function startTutorial({ firstTime }) {
-        if (!tutorialOverlay || tutorial) {
+        if (!gameTutorial || gameTutorial.isOpen()) {
             if (firstTime) startGame(); // sin tutorial disponible, la partida empieza igual
             return;
         }
-        // Repetirlo a mitad de partida congela el tiempo, como la pausa.
         const timerWasRunning = lastTick !== null;
         stopTimer();
         clearTimeout(idleTimer);
@@ -1110,96 +1104,11 @@ document.addEventListener('DOMContentLoaded', () => {
         clearHint();
         closeReference(false);
         if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
-
-        tutorial = { step: 0, firstTime, timerWasRunning };
-        showOverlay(tutorialOverlay, btnTutorialNext);
-        showTutorialStep();
+        gameTutorial.start({ firstTime, timerWasRunning });
     }
 
-    function showTutorialStep() {
-        const { text } = TUTORIAL_STEPS[tutorial.step];
-        const number = tutorial.step + 1;
-        const isLast = number === TUTORIAL_STEPS.length;
-
-        document.getElementById('tutorial-step').textContent = `Paso ${number} de ${TUTORIAL_STEPS.length}`;
-        document.getElementById('tutorial-text').textContent = text;
-        btnTutorialNext.querySelector('.tutorial-next-icon use').setAttribute('href', isLast ? '#i-play' : '#i-arrow-right');
-        btnTutorialNext.querySelector('.tutorial-next-label').textContent = isLast ? '¡A jugar!' : 'Siguiente';
-
-        positionTutorial({ scroll: true });
-        updateMascotMessage(text);
-        speakAssistant(text); // solo si el estímulo elegido incluye sonido
-        // El lector de pantalla oye el paso; en el primero, además, cómo se juega con teclado.
-        announceToScreenReader(`Tutorial, paso ${number} de ${TUTORIAL_STEPS.length}. ${text}` +
-            (number === 1 ? ` Con teclado: ${keyboardHelpText()}` : '') +
-            (isLast ? ' Presiona ¡A jugar! para empezar.' : ' Presiona Siguiente para continuar o Saltar para empezar.'));
-        btnTutorialNext.focus();
-    }
-
-    // Coloca el foco de luz sobre el elemento del paso y la tarjeta donde haya más espacio
-    // (debajo o encima del elemento). Se recalcula al cambiar el tamaño de la ventana y al hacer scroll.
-    function positionTutorial({ scroll = false } = {}) {
-        if (!tutorial) return;
-        const target = document.getElementById(TUTORIAL_STEPS[tutorial.step].target);
-        if (!target) return;
-        if (scroll) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
-
-        const pad = 8;
-        const r = target.getBoundingClientRect();
-        Object.assign(tutorialSpotlight.style, {
-            top: `${r.top - pad}px`, left: `${r.left - pad}px`,
-            width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`
-        });
-
-        const margin = 12;
-        const MIN_SIDE_CARD = 220; // ancho mínimo de la tarjeta si va al lado del elemento
-        tutorialCard.style.width = '';
-        let cardW = tutorialCard.offsetWidth;
-        let cardH = tutorialCard.offsetHeight;
-        const spaceBelow = window.innerHeight - (r.bottom + pad);
-        const spaceAbove = r.top - pad;
-        const spaceRight = window.innerWidth - (r.right + pad);
-        const spaceLeft = r.left - pad;
-        // Al lado: la tarjeta se angosta para caber en el hueco (y se vuelve a medir su alto).
-        const placeBeside = (space) => {
-            cardW = Math.min(cardW, space - margin * 2);
-            tutorialCard.style.width = `${cardW}px`;
-            cardH = tutorialCard.offsetHeight;
-            return r.top + r.height / 2 - cardH / 2;
-        };
-        let top, left = r.left + r.width / 2 - cardW / 2;
-        if (spaceBelow >= cardH + margin * 2) top = r.bottom + pad + margin;
-        else if (spaceAbove >= cardH + margin * 2) top = r.top - pad - margin - cardH;
-        else if (spaceRight >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceRight); left = r.right + pad + margin; }
-        else if (spaceLeft >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceLeft); left = r.left - pad - margin - cardW; }
-        else top = window.innerHeight - cardH - margin; // no cabe en ningún lado: abajo, encima del elemento
-        top = Math.min(Math.max(top, margin), window.innerHeight - cardH - margin);
-        left = Math.min(Math.max(left, margin), window.innerWidth - cardW - margin);
-        tutorialCard.style.top = `${Math.max(margin, top)}px`;
-        tutorialCard.style.left = `${Math.max(margin, left)}px`;
-    }
-
-    function nextTutorialStep() {
-        if (!tutorial) return;
-        if (tutorial.step < TUTORIAL_STEPS.length - 1) {
-            tutorial.step++;
-            showTutorialStep();
-        } else {
-            finishTutorial();
-        }
-    }
-
-    // "¡A jugar!", "Saltar" y Escape cierran igual: se guarda que ya lo vio y empieza
-    // (o continúa) la partida.
-    function finishTutorial() {
-        if (!tutorial) return;
-        const { firstTime, timerWasRunning } = tutorial;
-        tutorial = null;
-        storageSet(TUTORIAL_KEY, '1');
-        stopAssistantVoice();
-        hideOverlay(tutorialOverlay);
-        window.scrollTo({ top: 0, behavior: 'auto' });
-
+    // Al terminar o saltar: la primera vez empieza la partida; si se repitió, sigue donde estaba.
+    function finishTutorial({ firstTime, timerWasRunning }) {
         if (firstTime) {
             startGame();
             const firstPiece = boardElement.querySelector('.puzzle-piece[tabindex="0"]');
@@ -1214,14 +1123,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    if (tutorialOverlay) {
-        trapModalKeys(tutorialOverlay, finishTutorial); // Escape = Saltar
-        btnTutorialNext.addEventListener('click', nextTutorialStep);
-        btnTutorialSkip.addEventListener('click', finishTutorial);
-        window.addEventListener('scroll', () => positionTutorial(), { passive: true });
-        // La fuente web cambia el tamaño de los textos al cargar: se recoloca el resaltado.
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => positionTutorial());
-    }
     if (btnInstructionsMenu) btnInstructionsMenu.addEventListener('click', () => startTutorial({ firstTime: false }));
 
     function resetPieceStyle(piece) {

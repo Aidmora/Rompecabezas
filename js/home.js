@@ -11,6 +11,80 @@ document.addEventListener('DOMContentLoaded', () => {
     const menuButtons = [btnPlay, btnSettings, btnInstructions, btnExit].filter(btn => btn !== null);
     setupArrowNavigation(menuButtons);
 
+    // --- Asistente del menú: texto en la burbuja y voz si el estímulo elegido incluye sonido ---
+
+    const mascotText = document.getElementById('mascot-text');
+    const announcer = document.getElementById('screen-reader-announcer');
+    const GREETING = '¡Hola, héroe! Estoy listo para ayudarte. ¡Elige tu misión y empecemos la aventura!';
+
+    function audioEnabled() {
+        try {
+            const config = JSON.parse(localStorage.getItem('puzzleConfig') || '{}');
+            return config.stimuli === 'sound' || config.stimuli === 'mixed';
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function speak(text) {
+        if (!audioEnabled() || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'es-ES';
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function stopSpeaking() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function setBubble(text) {
+        if (mascotText) mascotText.textContent = text;
+    }
+
+    function announce(text) {
+        if (!announcer) return;
+        announcer.textContent = '';
+        setTimeout(() => { announcer.textContent = text; }, 100);
+    }
+
+    // --- Recorrido del menú (componente común js/tutorial.js) ---
+    // La primera vez que se abre el juego, o con index.html?recorrido=1 desde Instrucciones.
+    // El asistente no saluda hasta que el recorrido termina.
+
+    const menuTutorial = window.createTutorial ? window.createTutorial({
+        steps: [
+            { target: 'btn-play', text: 'Toca aquí para elegir una imagen y armar el rompecabezas.' },
+            { target: 'btn-settings', text: 'Aquí eliges dificultad, tamaño, tiempo y tu amigo asistente.' },
+            { target: 'btn-instructions', text: 'Aquí aprendes cómo se juega.' },
+            { target: 'btn-exit', text: 'Toca aquí cuando quieras terminar.' }
+        ],
+        storageKey: 'rompecabezas.tutorialMenuVisto',
+        queryParam: 'recorrido',
+        inertSelector: 'body > .skip-link, body > .user-info-panel, body > header, body > main, body > aside',
+        lastLabel: '¡Listo!',
+        lastIcon: 'check',
+        speak,
+        stopSpeaking,
+        announce,
+        onStep: setBubble,
+        extraAnnouncement: (index) => index === 0 ? ' Con teclado, usa las flechas para moverte por el menú.' : '',
+        onFinish: () => {
+            setBubble(GREETING);
+            speak(GREETING);
+            if (btnPlay) btnPlay.focus();
+        }
+    }) : null;
+
+    if (menuTutorial && menuTutorial.shouldShow()) {
+        menuTutorial.start();
+        // Los botones del menú entran con una animación: al terminar, el resaltado se recoloca.
+        menuButtons.forEach(btn => btn.addEventListener('animationend', () => menuTutorial.reposition()));
+    } else {
+        speak(GREETING);
+    }
+
     if (btnPlay) {
         btnPlay.addEventListener('click', () => {
             window.location.href = 'revision.html';
@@ -102,26 +176,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// Lecturas del almacenamiento protegidas: si está bloqueado o dañado, el menú funciona igual.
 function loadSavedAvatar() {
-    const savedAvatar = localStorage.getItem('savedAvatarSVG');
-    const mascotContainer = document.getElementById('global-mascot-container');
-    
-    if (savedAvatar && mascotContainer) {
-        mascotContainer.innerHTML = savedAvatar;
-    }
+    try {
+        const savedAvatar = localStorage.getItem('savedAvatarSVG');
+        const mascotContainer = document.getElementById('global-mascot-container');
+        if (savedAvatar && mascotContainer) {
+            mascotContainer.innerHTML = savedAvatar;
+        }
+    } catch (err) { /* se queda el asistente por defecto */ }
 }
 
 function loadUserPreferences() {
     const userTimeDisplay = document.getElementById('user-time-display');
     const userLevelDisplay = document.getElementById('user-level-display');
 
-    const savedConfig = localStorage.getItem('puzzleConfig');
-
-    if (savedConfig) {
-        const config = JSON.parse(savedConfig);
-        if (userTimeDisplay) userTimeDisplay.textContent = getLabel(config.time, 'time');
-        if (userLevelDisplay) userLevelDisplay.textContent = getLabel(config.difficulty, 'diff');
-    }
+    try {
+        const savedConfig = localStorage.getItem('puzzleConfig');
+        if (savedConfig) {
+            const config = JSON.parse(savedConfig);
+            if (userTimeDisplay) userTimeDisplay.textContent = getLabel(config.time, 'time');
+            if (userLevelDisplay) userLevelDisplay.textContent = getLabel(config.difficulty, 'diff');
+        }
+    } catch (err) { /* se muestran los valores por defecto */ }
 }
 
 function getLabel(key, type) {

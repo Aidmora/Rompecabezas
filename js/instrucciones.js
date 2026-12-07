@@ -23,6 +23,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // "Ver el recorrido del menú": abre el menú principal mostrando su recorrido guiado.
+    const btnMenuTour = document.getElementById('btn-menu-tour');
+    if (btnMenuTour) {
+        btnMenuTour.addEventListener('click', () => {
+            window.location.href = 'index.html?recorrido=1';
+        });
+    }
+
     if (btnBack) {
         btnBack.addEventListener('click', () => {
             window.location.href = 'index.html';
