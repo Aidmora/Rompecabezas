@@ -3398,38 +3398,88 @@ body {
   border: 2px solid #93C5FD;
 }
 
-/* "Ayúdame": la pieza y su casilla de destino se resaltan en azul (sin rojo),
-   cada una con su marca visible para no depender solo del color. */
+/* Marcas de "qué pieza" y "dónde va" (tutorial de práctica y "Ayúdame"): dos colores que se
+   distinguen también con daltonismo (azul / amarillo, nunca rojo / verde), distintos del verde
+   de "correcto", del ámbar de "error" y del morado de "seleccionada". Además del color, cada
+   marca tiene su forma (borde sólido / punteado), su ícono (mano / diana) y su etiqueta. */
+
+/* PIEZA QUE HAY QUE MOVER: azul #1D4ED8, borde sólido grueso, mano y "Esta pieza" */
+.puzzle-piece,
+.drop-zone { container-type: inline-size; }   /* en piezas pequeñas la etiqueta queda solo con el ícono */
+
+/* El borde azul es una sombra interior (no "outline"): así el contorno de foco del teclado
+   no lo reemplaza y las dos marcas se ven a la vez. */
 .puzzle-piece.hint-piece {
-  outline: 5px solid var(--sec-blue);
-  outline-offset: -5px;
+  box-shadow:
+    inset 0 0 0 6px #1D4ED8,                   /* #1D4ED8 sobre el tablero #E3EEFF: 5.8:1 */
+    inset 0 0 0 9px #fff;                      /* anillo blanco por dentro: se ve sobre fotos oscuras */
   z-index: 60;
   animation: hintPop 0.25s ease-out;
 }
+.puzzle-piece.hint-piece.selected-for-swap {
+  box-shadow:
+    inset 0 0 0 6px #1D4ED8,
+    inset 0 0 0 9px #fff,
+    0 0 0 3px #fff,
+    0 0 14px rgba(124, 58, 237, 0.6);
+}
 .puzzle-piece.hint-piece::before {
-  content: '';
-  position: absolute; top: 4px; left: 4px;
-  width: 1.9rem; height: 1.9rem; border-radius: 50%;
-  background: #fff var(--ico-bulb-blue) center / 70% no-repeat;     /* "lightbulb" (Lucide) #2563EB: 5.2:1 */
-  box-shadow: 0 0 0 3px var(--sec-blue);
+  content: 'Esta pieza';
+  position: absolute; top: 12px; left: 50%;
+  transform: translateX(-50%) rotate(var(--counter-rot, 0deg));
+  padding: 3px 10px 3px 30px;
+  border-radius: 999px;
+  background: #1D4ED8 var(--ico-pointer-white) 8px center / 18px no-repeat;
+  color: #fff;                                 /* blanco sobre #1D4ED8: 6.7:1 */
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #fff;
   pointer-events: none;
 }
+
+/* LUGAR DE DESTINO: amarillo #FDE047 con borde punteado oscuro #713F12, diana y "Ponla aquí" */
 .drop-zone.hint-target::after {
-  content: 'Aquí';
+  content: '';
   position: absolute; inset: 0;
   z-index: 40;
-  display: flex; align-items: flex-end; justify-content: center;
-  padding-bottom: 6px;
-  border: 5px dashed var(--sec-blue);
+  border: 5px dashed #713F12;                  /* #713F12 sobre el tablero #E3EEFF: 8.4:1 */
   border-radius: 10px;
-  background: rgba(37, 99, 235, 0.18);
-  color: #fff;
-  font-weight: 800;
-  font-size: 1rem;
-  text-shadow: 0 0 3px var(--sec-blue-dark), 0 0 3px var(--sec-blue-dark);
+  background: rgba(253, 224, 71, 0.55);
+  box-shadow: inset 0 0 0 3px #FDE047;
   pointer-events: none;
   animation: hintPop 0.25s ease-out;
 }
+.drop-zone.hint-target::before {
+  content: 'Ponla aquí';
+  position: absolute; left: 50%; bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 45;
+  padding: 3px 10px 3px 30px;
+  border-radius: 999px;
+  background: #FDE047 var(--ico-target-dark) 8px center / 18px no-repeat;
+  color: #422006;                              /* #422006 sobre #FDE047: 11.9:1 */
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #713F12;
+  pointer-events: none;
+}
+
+/* Piezas pequeñas (tableros grandes en pantallas chicas): solo el ícono, sin texto */
+@container (max-width: 100px) {
+  .puzzle-piece.hint-piece::before,
+  .drop-zone.hint-target::before {
+    content: '';
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background-position: center;
+  }
+}
+
 @keyframes hintPop {
   from { opacity: 0.2; }
   to   { opacity: 1; }
@@ -3699,8 +3749,8 @@ button:has(> .icon) {
 
 /* Marcas sobre piezas giradas: se contragiran (--counter-rot lo pone juego.js) para que el
    ícono se lea derecho; la ↔ de selección, por ejemplo, no se convierte en ↕ */
-.puzzle-piece.incorrect::after,
-.puzzle-piece.hint-piece::before { transform: rotate(var(--counter-rot, 0deg)); }
+.puzzle-piece.incorrect::after { transform: rotate(var(--counter-rot, 0deg)); }
+.puzzle-piece.hint-piece::before { transform: translateX(-50%) rotate(var(--counter-rot, 0deg)); }
 .puzzle-piece.selected-for-swap::after,
 .action-indicator { transform: translate(-50%, -50%) rotate(var(--counter-rot, 0deg)); }
 
@@ -3732,7 +3782,9 @@ h2 > .icon { margin-right: 8px; vertical-align: -0.2em; }
   --ico-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --ico-alert-amber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B45309' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E");
   --ico-swap-purple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C3AED' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3 4 7l4 4'/%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='m16 21 4-4-4-4'/%3E%3Cpath d='M20 17H4'/%3E%3C/svg%3E");
-  --ico-bulb-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E");
+  /* Marcas de "Esta pieza" (mano, Lucide "pointer") y "Ponla aquí" (diana, Lucide "target") */
+  --ico-pointer-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 14a8 8 0 0 1-8 8'/%3E%3Cpath d='M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/%3E%3Cpath d='M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1'/%3E%3Cpath d='M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10'/%3E%3Cpath d='M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/%3E%3C/svg%3E");
+  --ico-target-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23422006' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E");
 }
 
 /* =========================================
