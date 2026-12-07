@@ -1383,10 +1383,6 @@ h3 {
     pointer-events: none;
 }
 
-.puzzle-piece.incorrect {
-    animation: shake 0.4s;
-    border: 3px solid var(--red-primary);
-}
 
 .modal-overlay {
     position: fixed;
@@ -1586,11 +1582,20 @@ h3 {
 }
 
 .btn-close-menu {
-    background: none;
-    border: none;
-    font-size: 1.8rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 14px;
+    background: #fff;
+    border: 2px solid #6B7280;
+    border-radius: 50px;
+    font-family: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
     cursor: pointer;
-    color: #888;
+    color: #374151;
     transition: color 0.2s;
 }
 .btn-close-menu:hover { color: var(--red-primary); }
@@ -1712,21 +1717,6 @@ h3 {
     width: 100%;
 }
 
-.btn-check {
-    background-color: var(--green-primary);
-    color: #1b5e20;
-    font-size: 1.3rem;
-    padding: 12px 50px;
-    border-radius: 50px;
-    border: none;
-    font-weight: 800;
-    box-shadow: 0 6px 0 var(--green-dark);
-    cursor: pointer;
-    transition: transform 0.1s;
-}
-.btn-check:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--green-dark); }
-.btn-check:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--green-dark); }
-
 .btn-help {
     background-color: black;
     color: var(--yellow-dark);
@@ -1799,16 +1789,27 @@ h3 {
     box-shadow: 0 1px 3px rgba(0,0,0,0.4); pointer-events: none;
 }
 
+/* Error amable (HU-F08 CA2): borde ámbar, una marca "?" (no solo color) y una sacudida
+   corta. La sacudida usa la propiedad "translate" para no pisar el giro de la pieza,
+   que va en "transform". Sin rojo ni equis. */
 .puzzle-piece.incorrect {
-    border: 4px solid #e74c3c !important;
+    border: 4px solid var(--sec-amber) !important;
     z-index: 50;
-    animation: shake 0.4s;
+    animation: softShake 0.28s ease-out;
 }
 .puzzle-piece.incorrect::after {
-    content: '❌';
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    color: #e74c3c; font-size: 2rem;
-    text-shadow: 2px 2px 0 #fff; pointer-events: none;
+    content: '?';
+    position: absolute; top: 4px; right: 4px;
+    width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--sec-amber); color: #fff;
+    font-size: 1.1rem; font-weight: 800;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4); pointer-events: none;
+}
+@keyframes softShake {
+    0%, 100% { translate: 0 0; }
+    30% { translate: -4px 0; }
+    65% { translate: 4px 0; }
 }
 
 .puzzle-piece.selected-for-swap {
@@ -1939,11 +1940,6 @@ h3 {
     .mascot-section { 
         transform: scale(0.6); 
         bottom: 5px; right: 5px; 
-    }
-    
-    .btn-check {
-        width: 100%;
-        margin-top: 10px;
     }
 }
 
@@ -2476,10 +2472,6 @@ nav a:focus-visible {
     margin: 0 auto 16px;
 }
 
-@media (max-width: 600px) {
-    .btn-reference span { display: none; }
-    .btn-reference { padding: 6px; }
-}
 
 /* Tres botones en la finalización: permitir salto de línea en pantallas estrechas */
 .modal-actions { flex-wrap: wrap; }
@@ -2930,7 +2922,8 @@ button {
 }
 
 /* =========================================
-   28. CONTROLES DEL JUEGO: PISTA SIEMPRE VISIBLE + INSTRUCCIONES
+   28. CONTROLES DEL JUEGO (HU-NF06): SOLO "¿CÓMO DEBE QUEDAR?" Y "AYÚDAME"
+   Instrucciones, pausa y salir viven en el menú lateral.
    ========================================= */
 
 .game-controls-bottom {
@@ -2938,34 +2931,27 @@ button {
   gap: 12px 16px;
 }
 
-.btn-help { animation: none; min-height: 48px; }
+.btn-help {
+  animation: none;
+  min-height: 64px;
+  padding: 10px 28px;
+  font-family: inherit;
+  font-size: 1.25rem;
+}
+.btn-help span { font-size: 1.6rem; line-height: 1; }
 
-.btn-listen {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 10px 22px;
-  border: none;
-  border-radius: 50px;
-  background: var(--sec-blue);
-  color: #fff;
-  font-size: 1.1rem;
+/* "¿Cómo debe quedar?": miniatura + texto, también en pantallas pequeñas (HU-F09 CA1) */
+.btn-reference {
+  min-height: 64px;
+  font-size: 1.2rem;
   font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 5px 0 var(--sec-blue-dark);
-  transition: transform 0.1s;
-}
-.btn-listen:hover  { transform: translateY(-2px); }
-.btn-listen:active { transform: translateY(2px); }
-
-@media (max-width: 900px) {
-  .btn-help, .btn-listen { padding: 8px 14px; font-size: 1rem; }
+  text-align: left;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn-listen { transition: none; }
-  .btn-listen:hover, .btn-listen:active { transform: none; }
+@media (max-width: 600px) {
+  .btn-reference { padding: 4px 16px 4px 4px; font-size: 1.05rem; }
+  .btn-reference img { width: 48px; height: 48px; }
+  .btn-help { min-height: 56px; padding: 8px 20px; font-size: 1.1rem; }
 }
 
 /* =========================================
@@ -3056,38 +3042,44 @@ body {
 .mascot-vector-container svg { display: block; }
 
 /* =========================================
-   31. BOTÓN "MOVER TOCANDO" (NIVEL DIFÍCIL)
+   31. BOTÓN "GIRAR" JUNTO A LA PIEZA SELECCIONADA (HU-F05)
+   Hermano del tablero dentro de .game-workspace (position: relative):
+   no gira con la pieza ni lo captura su puntero. JS lo coloca sobre el
+   borde inferior de la casilla seleccionada.
    ========================================= */
 
-.btn-tap-mode {
+.btn-rotate {
+  position: absolute;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 10px 22px;
-  border: 3px solid var(--sec-amber);
+  justify-content: center;
+  gap: 8px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border: 3px solid #fff;
   border-radius: 50px;
-  background: #fff;
-  color: var(--sec-amber-dark);
-  font-size: 1.1rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 5px 0 var(--sec-amber-dark);
-}
-.btn-tap-mode.hidden { display: none; }
-
-/* Activado: color lleno y un visto, para no depender solo del color */
-.btn-tap-mode[aria-pressed="true"] {
-  background: var(--sec-amber);
+  background: var(--sec-amber);        /* texto blanco sobre #B45309: 5:1 */
   color: #fff;
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--sec-amber-dark), 0 6px 14px rgba(31, 41, 55, 0.35);
+  touch-action: manipulation;
 }
-.btn-tap-mode[aria-pressed="true"]::after {
-  content: "✓";
-  font-weight: 800;
+.btn-rotate span { font-size: 1.4rem; line-height: 1; }
+.btn-rotate.hidden { display: none; }
+.btn-rotate:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--sec-amber-dark); }
+
+@media (max-width: 600px) {
+  .btn-rotate { font-size: 1.05rem; padding: 6px 14px; }
 }
 
-@media (max-width: 900px) {
-  .btn-tap-mode { padding: 8px 14px; font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .btn-rotate:active { transform: none; }
 }
 
 /* =========================================
@@ -3335,7 +3327,7 @@ body {
   .dialog-btn:hover, .dialog-btn:active { transform: none; }
 }
 
-/* Barra superior del tablero: instrucción y, en nivel Difícil, el interruptor "Mover tocando" */
+/* Barra superior del tablero: instrucción de cómo jugar */
 .board-topbar {
   flex-shrink: 0;
   display: flex;
@@ -3345,9 +3337,100 @@ body {
   gap: 8px 14px;
   margin-bottom: 10px;
 }
-.board-topbar .board-instruction { margin: 0; }
-.board-topbar .btn-tap-mode { min-height: 44px; padding: 6px 18px; font-size: 1rem; box-shadow: 0 4px 0 var(--sec-amber-dark); }
+.board-topbar .board-instruction { margin: 0; flex-shrink: 1; min-width: 0; max-width: 100%; } /* la frase se parte en 2 líneas si no cabe */
 
-@media (min-width: 901px) {
-  .btn-check { padding: 12px 34px; }
+/* =========================================
+   33. PANTALLA DE JUEGO SENCILLA (HU-NF06, HU-F10, HU-NF07)
+   ========================================= */
+
+/* Sin movimiento continuo en la pantalla de juego: nada infinito y nada de más de 300 ms */
+.page-juego .speech-bubble,
+.page-juego .action-indicator,
+.page-juego .action-indicator.pulse-dual,
+.page-juego .timer-badge.timer-warning { animation: none; }
+.page-juego .puzzle-piece.correct { animation: correctPop 0.25s ease-out; }
+.page-juego .time-warning { animation-duration: 0.25s; }
+.page-juego .victory-content { animation-duration: 0.3s; }
+.page-juego .side-menu-panel { transition-duration: 0.25s; }
+
+@keyframes correctPop {
+  0%   { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.6); }
+  100% { box-shadow: 0 0 0 10px rgba(21, 128, 61, 0); }
+}
+
+/* Botón "Menú" con ícono y texto */
+.btn-icon-menu { gap: 8px; padding: 6px 16px; font-family: inherit; flex-shrink: 0; } /* el texto "Menú" nunca se aplasta */
+.btn-icon-menu .hamburger-icon { font-size: 1.6rem; line-height: 1; }
+.btn-icon-menu-label { font-size: 1.1rem; font-weight: 700; }
+
+/* Pantallas angostas: la cabecera (Menú, nivel/tiempo, movimientos) cabe sin scroll horizontal */
+@media (max-width: 420px) {
+  .page-juego .game-header-bar { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .page-juego .btn-icon-menu { padding: 6px 12px; }
+  .page-juego .score-badge { padding-left: 12px; padding-right: 12px; }
+  .page-juego .score-label { display: none; } /* queda 👆 + número; el lector sigue oyendo "Movimientos" */
+}
+
+/* Instrucciones dentro del menú lateral */
+.btn-menu-instructions {
+  background: var(--sec-blue-soft);
+  color: var(--sec-blue-dark);
+  border: 2px solid #93C5FD;
+}
+
+/* "Ayúdame": la pieza y su casilla de destino se resaltan en azul (sin rojo),
+   cada una con su marca visible para no depender solo del color. */
+.puzzle-piece.hint-piece {
+  outline: 5px solid var(--sec-blue);
+  outline-offset: -5px;
+  z-index: 60;
+  animation: hintPop 0.25s ease-out;
+}
+.puzzle-piece.hint-piece::before {
+  content: '💡';
+  position: absolute; top: 4px; left: 4px;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; font-size: 1.1rem;
+  box-shadow: 0 0 0 3px var(--sec-blue);
+  pointer-events: none;
+}
+.drop-zone.hint-target::after {
+  content: 'Aquí';
+  position: absolute; inset: 0;
+  z-index: 40;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 6px;
+  border: 5px dashed var(--sec-blue);
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.18);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1rem;
+  text-shadow: 0 0 3px var(--sec-blue-dark), 0 0 3px var(--sec-blue-dark);
+  pointer-events: none;
+  animation: hintPop 0.25s ease-out;
+}
+@keyframes hintPop {
+  from { opacity: 0.2; }
+  to   { opacity: 1; }
+}
+
+/* Confirmaciones: "Seguir jugando" destacado; la salida, secundaria (contorno) */
+.dialog-btn-main { font-size: 1.35rem; padding: 14px 34px; }
+.dialog-btn-secondary {
+  background: #fff;
+  color: #374151;
+  border: 3px solid #6B7280;
+  box-shadow: 0 4px 0 #9CA3AF;
+  font-size: 1.1rem;
+}
+#back-overlay .game-dialog { max-width: 460px; padding: 28px 24px; }
+#back-overlay .game-dialog h2 { color: var(--sec-blue-dark); font-size: 1.9rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-juego .puzzle-piece.correct,
+  .page-juego .puzzle-piece.incorrect,
+  .puzzle-piece.hint-piece,
+  .drop-zone.hint-target::after { animation: none; }
 }

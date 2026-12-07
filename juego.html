@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
-<body>
+<body class="page-juego">
     <a href="#contenido-principal" class="skip-link">Saltar al contenido principal</a>
     <svg width="0" height="0" style="position: absolute; overflow: hidden;" aria-hidden="true">
         <defs>
@@ -64,8 +64,9 @@
     <header class="game-header-bar" role="banner">
         <h1 class="sr-only">Tablero del Rompecabezas</h1>
 
-        <button id="btn-menu-toggle" class="btn-icon-menu" aria-label="Abrir menú de opciones" aria-expanded="false">
-            <span class="hamburger-icon" style="font-size: 2rem;" aria-hidden="true">☰</span>
+        <button id="btn-menu-toggle" class="btn-icon-menu" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <span class="hamburger-icon" aria-hidden="true">☰</span>
+            <span class="btn-icon-menu-label">Menú</span>
         </button>
 
         <div class="game-info-center">
@@ -79,7 +80,7 @@
         </div>
 
         <div class="score-badge">
-            <span aria-hidden="true">👆 Movs:</span><span class="sr-only">Movimientos:</span> <strong id="move-count">0</strong>
+            <span aria-hidden="true">👆 <span class="score-label">Movs:</span></span><span class="sr-only">Movimientos:</span> <strong id="move-count">0</strong>
         </div>
     </header>
 
@@ -88,19 +89,24 @@
         <div class="side-menu-panel">
             <div class="menu-header">
                 <h3 id="menu-title">Opciones del Juego</h3>
-                <button id="btn-menu-close" class="btn-close-menu"
-                    style="background:none; border:none; font-size:1.5rem; cursor:pointer;"
-                    aria-label="Cerrar menú">✕</button>
+                <button id="btn-menu-close" class="btn-close-menu" type="button">
+                    <span aria-hidden="true">✕</span> Cerrar
+                </button>
             </div>
+            <!-- Opciones secundarias agrupadas aquí para que la pantalla de juego quede sencilla (HU-NF06) -->
             <nav class="menu-controls" aria-label="Opciones">
-                <button id="btn-pause" class="btn-menu-item btn-pause" aria-label="Pausar juego">
-                    <span aria-hidden="true">⏸️</span> Pausar Juego
+                <button id="btn-listen" class="btn-menu-item btn-menu-instructions" type="button">
+                    <span class="btn-listen-icon" aria-hidden="true">📖</span>
+                    <span class="btn-listen-label">Instrucciones</span>
                 </button>
-                <button id="btn-back-menu" class="btn-menu-item btn-back" aria-label="Volver a revisión">
-                    <span aria-hidden="true">↩️</span> Volver a Revisión
+                <button id="btn-pause" class="btn-menu-item btn-pause" type="button">
+                    <span aria-hidden="true">⏸️</span> Pausar juego
                 </button>
-                <button id="btn-cancel-game" class="btn-menu-item btn-cancel-game" aria-label="Salir al menú principal">
-                    <span aria-hidden="true">❌</span> Salir al Inicio
+                <button id="btn-back-menu" class="btn-menu-item btn-back" type="button">
+                    <span aria-hidden="true">↩️</span> Volver a revisión
+                </button>
+                <button id="btn-cancel-game" class="btn-menu-item btn-cancel-game" type="button">
+                    <span aria-hidden="true">🚪</span> Salir al inicio
                 </button>
             </nav>
         </div>
@@ -111,33 +117,29 @@
             <h2 id="board-title" class="sr-only">Área de juego del rompecabezas</h2>
 
             <div class="board-topbar">
-                <p id="board-instruction" class="board-instruction">Toca para girar, arrastra para mover</p>
-                <button id="btn-tap-mode" class="btn-tap-mode hidden" type="button" aria-pressed="false">
-                    <span aria-hidden="true">✋</span> Mover tocando
-                </button>
+                <p id="board-instruction" class="board-instruction">Arrastra una pieza, o tócala y luego toca su lugar</p>
             </div>
 
             <div id="game-workspace" class="game-workspace">
                 <div id="puzzle-board" class="puzzle-board" role="grid"
                     aria-label="Tablero del rompecabezas. Usa las flechas para moverte entre las piezas"></div>
+                <!-- Botón "Girar": hermano del tablero (no hijo de la pieza) para que no gire con ella
+                     ni lo capture el puntero de la pieza. Se coloca junto a la pieza seleccionada. -->
+                <button id="btn-rotate" class="btn-rotate hidden" type="button"
+                    aria-label="Girar la pieza seleccionada">
+                    <span aria-hidden="true">↻</span> Girar
+                </button>
                 <div id="scattered-layer" class="scattered-layer"></div>
             </div>
 
+            <!-- Solo dos acciones bajo el tablero (más el Menú arriba): HU-NF06 -->
             <div class="game-controls-bottom">
-                <button id="btn-reference" class="btn-reference" type="button" aria-haspopup="dialog"
-                    aria-label="Ver la imagen de referencia en grande">
+                <button id="btn-reference" class="btn-reference" type="button" aria-haspopup="dialog">
                     <img id="reference-thumb" src="" alt="">
-                    <span>Ver imagen</span>
+                    <span>¿Cómo debe quedar?</span>
                 </button>
-                <button id="btn-help" class="btn-help" type="button" aria-label="Pedir pista">
-                    <span aria-hidden="true">💡</span> Pista
-                </button>
-                <button id="btn-listen" class="btn-listen" type="button" aria-label="Escuchar las instrucciones del juego">
-                    <span class="btn-listen-icon" aria-hidden="true">🔊</span>
-                    <span class="btn-listen-label">Instrucciones</span>
-                </button>
-                <button id="btn-check" class="btn-check" aria-label="Comprobar solución">
-                    Comprobar Solución
+                <button id="btn-help" class="btn-help" type="button">
+                    <span aria-hidden="true">💡</span> Ayúdame
                 </button>
             </div>
         </section>
@@ -218,7 +220,9 @@
             aria-labelledby="reference-title" tabindex="-1">
             <h2 id="reference-title">Así debe quedar</h2>
             <img id="reference-full" src="" alt="Imagen de referencia del rompecabezas completo">
-            <button id="btn-reference-close" class="btn btn-large btn-save" type="button">Cerrar</button>
+            <button id="btn-reference-close" class="btn btn-large btn-save" type="button">
+                <span aria-hidden="true">✕</span> Cerrar
+            </button>
         </div>
     </div>
 
@@ -227,7 +231,9 @@
             aria-describedby="pause-description" tabindex="-1">
             <h2 id="pause-title"><span aria-hidden="true">⏸️</span> Juego en pausa</h2>
             <p id="pause-description">El tiempo está detenido. Descansa y sigue cuando quieras.</p>
-            <button id="btn-resume" class="btn btn-large btn-save" type="button">Continuar</button>
+            <button id="btn-resume" class="btn btn-large btn-save" type="button">
+                <span aria-hidden="true">▶️</span> Continuar
+            </button>
         </div>
     </div>
 
@@ -240,9 +246,15 @@
                 ¿Quieres intentarlo otra vez?
             </p>
             <div class="modal-actions">
-                <button id="btn-timeout-retry" class="btn btn-large btn-save" type="button">Reintentar</button>
-                <button id="btn-timeout-other" class="btn btn-large btn-primary" type="button">Elegir otra imagen</button>
-                <button id="btn-timeout-menu" class="btn btn-large btn-return" type="button">Volver al menú</button>
+                <button id="btn-timeout-retry" class="btn btn-large btn-save" type="button">
+                    <span aria-hidden="true">🔄</span> Reintentar
+                </button>
+                <button id="btn-timeout-other" class="btn btn-large btn-primary" type="button">
+                    <span aria-hidden="true">🖼️</span> Elegir otra imagen
+                </button>
+                <button id="btn-timeout-menu" class="btn btn-large btn-return" type="button">
+                    <span aria-hidden="true">🏠</span> Volver al menú
+                </button>
             </div>
         </div>
     </div>
@@ -252,9 +264,30 @@
             aria-describedby="exit-description" tabindex="-1">
             <h2 id="exit-title">¿Salir del juego?</h2>
             <p id="exit-description">Si sales ahora, perderás el avance de este rompecabezas.</p>
+            <!-- "Seguir jugando" va primero, destacado y con el foco: es la opción segura -->
             <div class="modal-actions">
-                <button id="btn-exit-confirm" class="dialog-btn dialog-btn-red" type="button">Salir</button>
-                <button id="btn-exit-cancel" class="dialog-btn dialog-btn-blue" type="button">Cancelar</button>
+                <button id="btn-exit-cancel" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <span aria-hidden="true">▶️</span> Seguir jugando
+                </button>
+                <button id="btn-exit-confirm" class="dialog-btn dialog-btn-secondary" type="button">
+                    <span aria-hidden="true">🚪</span> Salir
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="back-overlay" class="game-overlay hidden" aria-hidden="true">
+        <div class="game-dialog" role="dialog" aria-modal="true" aria-labelledby="back-title"
+            aria-describedby="back-description" tabindex="-1">
+            <h2 id="back-title">¿Volver a revisión?</h2>
+            <p id="back-description">Si vuelves ahora, perderás el avance de este rompecabezas.</p>
+            <div class="modal-actions">
+                <button id="btn-back-cancel" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <span aria-hidden="true">▶️</span> Seguir jugando
+                </button>
+                <button id="btn-back-confirm" class="dialog-btn dialog-btn-secondary" type="button">
+                    <span aria-hidden="true">↩️</span> Volver a revisión
+                </button>
             </div>
         </div>
     </div>
@@ -288,10 +321,15 @@
             </ul>
 
             <div class="victory-actions">
-                <button id="btn-replay" class="victory-btn vbtn-green" type="button">Jugar de Nuevo</button>
-                <button id="btn-other-image" class="victory-btn vbtn-blue" type="button">Seleccionar
-                    Rompecabezas</button>
-                <button id="btn-menu" class="victory-btn vbtn-red" type="button">Regresar</button>
+                <button id="btn-replay" class="victory-btn vbtn-green" type="button">
+                    <span aria-hidden="true">🔄</span> Jugar de Nuevo
+                </button>
+                <button id="btn-other-image" class="victory-btn vbtn-blue" type="button">
+                    <span aria-hidden="true">🖼️</span> Seleccionar Rompecabezas
+                </button>
+                <button id="btn-menu" class="victory-btn vbtn-red" type="button">
+                    <span aria-hidden="true">🏠</span> Regresar
+                </button>
             </div>
 
             <div class="victory-mascot">

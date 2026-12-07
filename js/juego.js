@@ -14,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBackMenu = document.getElementById('btn-back-menu');
     const btnCancelGame = document.getElementById('btn-cancel-game');
     const btnHelp = document.getElementById('btn-help');
-    const btnCheck = document.getElementById('btn-check');
     const victoryModal = document.getElementById('victory-modal');
     const finalTimeDisplay = document.getElementById('final-time');
     const finalMovesDisplay = document.getElementById('final-moves');
@@ -37,11 +36,18 @@ document.addEventListener('DOMContentLoaded', () => {
     let pointerState = null;
     let gameEnded = false;
     const DRAG_THRESHOLD = 10; // px que debe moverse el dedo para contar como arrastre y no como toque
-    const CAN_DRAG = () => config.difficulty !== 'easy';
-    const CAN_ROTATE = () => config.difficulty !== 'medium';
-    let selectedPieceForSwap = null;
+    // Un solo modo de interacción en todos los niveles (HU-F04/F05/F06):
+    // arrastrar mueve; tocar selecciona; con una pieza seleccionada, tocar otra casilla la mueve;
+    // el botón "Girar" (solo si la pieza está girada) la rota.
+    let selectedPiece = null;
+    const btnRotate = document.getElementById('btn-rotate');
     let totalPieces = 0;
+    // Sugerencia de ayuda (HU-F10 CA3): si pasan 20 s sin colocar una pieza nueva, el asistente
+    // sugiere "Ayúdame". Solo el progreso (más piezas correctas) reinicia la cuenta.
+    const HELP_SUGGESTION_MS = 20000;
     let idleTimer;
+    let placedRecord = 0;     // mayor número de piezas correctas alcanzado
+    let hintTimeout;          // quita el resaltado de "Ayúdame"
     let boardWidth, boardHeight;
 
     initGame();
@@ -59,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setupBoardDimensions();
             generatePuzzle();
             startTimer();
-            resetIdleTimer();
+            restartHelpTimer();
         });
 
         window.addEventListener('resize', setupBoardDimensions);
@@ -157,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideOverlay(pauseOverlay);
         if (btnMenuToggle) btnMenuToggle.focus();
         startTimer();
-        resetIdleTimer();
+        restartHelpTimer(); // la pausa no cuenta como tiempo trabado
         announceToScreenReader('¡Seguimos jugando!');
     }
 
@@ -178,6 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {
         stopTimer();
         clearTimeout(idleTimer);
         if (pointerState) endPointerInteraction();
+        setSelection(null);
+        clearHint();
         closeReference(false);
         if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
 
@@ -199,7 +207,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function openReference() {
         const overlay = document.getElementById('reference-overlay');
         if (!overlay || gameEnded) return;
-        resetIdleTimer();
         showOverlay(overlay, document.getElementById('btn-reference-close'));
         speakAssistant('Así debe quedar.');
         announceToScreenReader('Imagen de referencia abierta. Así debe quedar el rompecabezas. Presiona Escape para cerrar.');
@@ -213,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (restoreFocus && btnReference) btnReference.focus();
     }
 
-    // Puntaje (RF9): 100 puntos por pieza, menos 2 por movimiento, 1 por segundo y 20 por pista,
+    // Puntaje (RF9): 100 puntos por pieza, menos 2 por movimiento, 1 por segundo y 20 por cada "Ayúdame",
     // multiplicado según la dificultad. Nunca baja de 10 puntos por pieza.
     function calculateScore(seconds) {
         const multiplier = { easy: 1, medium: 1.5, hard: 2 }[config.difficulty] || 1;
@@ -257,6 +264,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         document.documentElement.style.setProperty('--board-width', `${size}px`);
         document.documentElement.style.setProperty('--board-height', `${size}px`);
+
+        updateRotateButton(); // el tablero cambió de tamaño: el botón "Girar" sigue a su pieza
     }
 
     function generatePuzzle() {
@@ -267,31 +276,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         boardElement.innerHTML = '';
         scatteredLayer.innerHTML = '';
+        setSelection(null);
         let piecesArray = [];
+        const hasRotation = config.difficulty === 'hard'; // solo en Difícil empiezan piezas giradas
 
-        if (config.difficulty === 'easy') {
-            gameInstruction.textContent = "Nivel Fácil";
-            assistantSay("Las piezas están giradas. ¡Tócalas para arreglarlas!");
-            announceToScreenReader("Nivel Fácil. Las piezas están giradas. Presiona Enter o Espacio para girarlas.");
-        } else if (config.difficulty === 'medium') {
-            gameInstruction.textContent = "Nivel Medio";
-            assistantSay("Arrastra las piezas, o toca una y luego toca su lugar.");
-            announceToScreenReader("Nivel Medio. Usa las flechas para navegar entre piezas. Presiona Enter para seleccionar una pieza, navega a otra y presiona Enter para intercambiarlas.");
-        } else {
-            gameInstruction.textContent = "Nivel Difícil";
-            if (btnTapMode) btnTapMode.classList.remove('hidden'); // solo aquí el toque tiene dos usos
-            assistantSay("Pon las piezas en su sitio y tócalas para girarlas.");
-            announceToScreenReader("Nivel Difícil. Usa las flechas para navegar. Presiona Enter para seleccionar e intercambiar piezas. Presiona R para girar.");
-        }
+        const levelText = { easy: 'Nivel Fácil', medium: 'Nivel Medio', hard: 'Nivel Difícil' }[config.difficulty] || 'Nivel Fácil';
+        gameInstruction.textContent = levelText;
+        assistantSay(hasRotation
+            ? 'Arrastra las piezas. Si una está girada, tócala y usa Girar.'
+            : 'Arrastra cada pieza a su lugar, o tócala y toca su lugar.');
+        announceToScreenReader(`${levelText}. ${keyboardHelpText()}`);
 
-        // Barra de instrucción sobre el tablero: qué hace el toque y el arrastre en este nivel.
+        // Barra de instrucción sobre el tablero: la misma forma de jugar en todos los niveles.
         const boardInstruction = document.getElementById('board-instruction');
         if (boardInstruction) {
-            boardInstruction.textContent = {
-                easy: 'Toca una pieza para girarla',
-                medium: 'Arrastra para mover, o toca una pieza y luego su lugar',
-                hard: 'Toca para girar, arrastra para mover'
-            }[config.difficulty] || boardInstruction.textContent;
+            boardInstruction.textContent = hasRotation
+                ? 'Arrastra o toca una pieza. Si está girada, usa Girar'
+                : 'Arrastra una pieza, o tócala y luego toca su lugar';
         }
 
         // Estructura de cuadrícula accesible: grid > row > gridcell. Las filas usan
@@ -326,75 +327,27 @@ document.addEventListener('DOMContentLoaded', () => {
             piece.style.width = '100%';
             piece.style.height = '100%';
 
-            if (config.difficulty === 'easy') {
-                let randomRot = (Math.floor(Math.random() * 3) + 1) * 90;
-                piece.dataset.currentRotation = randomRot;
-                piece.style.transform = `rotate(${randomRot}deg)`;
+            // Fácil y Medio: orientación correcta. Difícil: giro aleatorio.
+            const rot = hasRotation ? Math.floor(Math.random() * 4) * 90 : 0;
+            piece.dataset.currentRotation = rot;  // 0/90/180/270: lo que se valida
+            piece.dataset.visualRotation = rot;   // ángulo acumulado: el giro siempre anima +90°
+            setPieceTransform(piece);
 
-                piece.classList.add('clickable');
-                enablePointerControls(piece);
+            enablePointerControls(piece);
+            piece.setAttribute('tabindex', '-1');
+            piece.setAttribute('role', 'button');
+            piece.setAttribute('aria-pressed', 'false'); // true mientras está seleccionada
+            piece.addEventListener('keydown', handlePieceKeydown);
 
-                piece.setAttribute('tabindex', '-1');
-                piece.setAttribute('role', 'button');
-                piece.addEventListener('keydown', handleKeyboardRotate);
-                piece.addEventListener('keydown', handleArrowNavigation);
-
-                if (i === 0) addVisualCue(piece, 'tap');
-                slots[i].appendChild(piece);
-                updatePieceAriaLabel(piece, i, randomRot);
-            }
-            else if (config.difficulty === 'medium') {
-                piece.dataset.currentRotation = 0;
-                enablePointerControls(piece);
-
-                piece.setAttribute('tabindex', '-1');
-                piece.setAttribute('role', 'button');
-                piece.addEventListener('keydown', handleArrowNavigation);
-                piece.addEventListener('keydown', handleKeyboardSwap);
-                piece.setAttribute('aria-pressed', 'false'); // true mientras está seleccionada para intercambiar
-
-                if (i === 0) addVisualCue(piece, 'drag');
-                piecesArray.push(piece);
-            }
-            else if (config.difficulty === 'hard') {
-                let randomRot = Math.floor(Math.random() * 4) * 90;
-                piece.dataset.currentRotation = randomRot;
-                piece.style.transform = `rotate(${randomRot}deg)`;
-
-                piece.classList.add('clickable');
-                enablePointerControls(piece);
-
-                piece.setAttribute('tabindex', '-1');
-                piece.setAttribute('role', 'button');
-                piece.addEventListener('keydown', handleKeyboardSwap);
-                piece.setAttribute('aria-pressed', 'false'); // true mientras está seleccionada para intercambiar
-                piece.addEventListener('keydown', handleKeyboardRotateHard);
-                piece.addEventListener('keydown', handleArrowNavigation);
-
-                if (i === 0) addVisualCue(piece, 'both');
-                piecesArray.push(piece);
-            }
+            piecesArray.push(piece);
         }
 
-        if (config.difficulty === 'medium' || config.difficulty === 'hard') {
-            // Fisher–Yates: barajado uniforme. Se repite si el tablero queda ya resuelto.
-            const isSolved = () => piecesArray.every((p, idx) => parseInt(p.dataset.correctIndex) === idx);
-            do {
-                for (let i = piecesArray.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [piecesArray[i], piecesArray[j]] = [piecesArray[j], piecesArray[i]];
-                }
-            } while (piecesArray.length > 1 && isSolved());
-
-            piecesArray.forEach((piece, index) => {
-                const slot = slots[index];
-                if (slot) {
-                    slot.appendChild(piece);
-                    const rot = parseInt(piece.dataset.currentRotation);
-                    updatePieceAriaLabel(piece, index, rot);
-                }
-            });
-        }
+        // Fácil: solo un tercio de las piezas cambia de lugar. Medio y Difícil: barajado completo.
+        const order = config.difficulty === 'easy' ? partialShuffle(piecesArray) : fullShuffle(piecesArray);
+        order.forEach((piece, index) => {
+            slots[index].appendChild(piece);
+            updatePieceAriaLabel(piece, index, parseInt(piece.dataset.currentRotation));
+        });
 
         // Foco itinerante: el tablero es una sola parada de tabulación y dentro se navega con flechas.
         const firstPiece = slots[0] && slots[0].children[0];
@@ -402,6 +355,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Las piezas que ya empiezan bien colocadas quedan marcadas desde el inicio.
         document.querySelectorAll('.puzzle-piece').forEach(p => validatePiece(p, false));
+        placedRecord = document.querySelectorAll('.puzzle-piece.correct').length;
+
+        // Indicador visual (estático) de "arrastra o toca" en la primera pieza que falta colocar.
+        const firstPending = document.querySelector('.puzzle-piece:not(.correct)');
+        if (firstPending) addVisualCue(firstPending, 'both');
+    }
+
+    // Fisher–Yates: barajado uniforme. Se repite si el tablero queda ya resuelto.
+    function fullShuffle(pieces) {
+        const arr = pieces.slice();
+        const isSolved = () => arr.every((p, idx) => parseInt(p.dataset.correctIndex) === idx);
+        do {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        } while (arr.length > 1 && isSolved());
+        return arr;
+    }
+
+    // Desordena solo un tercio de las piezas (mínimo 2): cada una elegida pasa al lugar
+    // de la siguiente, así ninguna de ellas queda por casualidad en su sitio.
+    function partialShuffle(pieces) {
+        const arr = pieces.slice();
+        const k = Math.min(arr.length, Math.max(2, Math.round(arr.length / 3)));
+        const indices = arr.map((_, idx) => idx);
+        for (let i = indices.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+        const chosen = indices.slice(0, k);
+        chosen.forEach((from, j) => { arr[chosen[(j + 1) % k]] = pieces[from]; });
+        return arr;
+    }
+
+    // Ayuda de teclado para el lector de pantalla (la voz del asistente nunca la lee).
+    function keyboardHelpText() {
+        const rotateText = config.difficulty === 'hard' ? ' R o el botón Girar gira la pieza.' : '';
+        return 'Usa las flechas para moverte por el tablero. Enter o Espacio selecciona una pieza; ' +
+            `en otra casilla, la mueve allí.${rotateText} Escape cancela la selección.`;
     }
 
     function updatePieceAriaLabel(piece, slotIndex, rotation) {
@@ -414,18 +407,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         let stateText = '';
-        if (config.difficulty === 'easy' || config.difficulty === 'hard') {
-            stateText = rotation === 0 ? ', orientación correcta' : `, rotada ${rotation} grados`;
+        if (config.difficulty === 'hard') {
+            stateText = rotation === 0 ? ', orientación correcta' : `, girada ${rotation} grados`;
         }
-
-        let actionText = '';
-        if (config.difficulty === 'easy') {
-            actionText = '. Presiona Enter o Espacio para girar';
-        } else if (config.difficulty === 'medium') {
-            actionText = '. Presiona Enter o Espacio para seleccionar y mover';
-        } else if (config.difficulty === 'hard') {
-            actionText = '. Presiona Enter o Espacio para seleccionar y mover, o R para girar';
-        }
+        const actionText = rotation === 0
+            ? '. Enter para seleccionar y mover'
+            : '. Enter para seleccionar y mover, R para girar';
 
         piece.setAttribute('aria-label', `${positionText}${stateText}${actionText}`);
     }
@@ -438,15 +425,114 @@ document.addEventListener('DOMContentLoaded', () => {
         piece.setAttribute('tabindex', '0');
     });
 
-    function setSwapSelection(piece) {
-        if (selectedPieceForSwap) {
-            selectedPieceForSwap.classList.remove('selected-for-swap');
-            selectedPieceForSwap.setAttribute('aria-pressed', 'false');
+    // --- Selección de pieza (toque, clic o teclado) y botón "Girar" ---
+
+    function setSelection(piece) {
+        if (selectedPiece) {
+            selectedPiece.classList.remove('selected-for-swap');
+            selectedPiece.setAttribute('aria-pressed', 'false');
         }
-        selectedPieceForSwap = piece;
+        selectedPiece = piece;
         if (piece) {
             piece.classList.add('selected-for-swap');
             piece.setAttribute('aria-pressed', 'true');
+        }
+        updateRotateButton();
+    }
+
+    function pieceNumberOf(piece) {
+        return parseInt(piece.parentElement.dataset.index) + 1;
+    }
+
+    function selectPiece(piece) {
+        setSelection(piece);
+        const rot = parseInt(piece.dataset.currentRotation) || 0;
+        const rotatedText = rot === 0 ? '' : `, girada ${rot} grados`;
+        const rotateHelp = rot === 0 ? '' : ' Presiona R o el botón Girar para girarla.';
+        giveFeedback(rot === 0 ? '¡Bien! Ahora toca dónde va.' : 'Toca dónde va, o usa Girar.',
+            `Pieza ${pieceNumberOf(piece)} seleccionada${rotatedText}. ` +
+            `Muévete con las flechas y presiona Enter en otra casilla para moverla.${rotateHelp} Escape cancela.`);
+    }
+
+    function deselectPiece() {
+        if (!selectedPiece) return;
+        const number = pieceNumberOf(selectedPiece);
+        setSelection(null);
+        announceToScreenReader(`Pieza ${number} deseleccionada.`);
+    }
+
+    // Mueve la pieza seleccionada a una casilla por la misma vía que el arrastre.
+    function moveSelectedTo(targetSlot) {
+        const piece = selectedPiece;
+        setSelection(null);
+        return movePieceToSlot(piece, targetSlot);
+    }
+
+    // El botón solo se muestra si hay una pieza seleccionada, sin colocar y girada.
+    // Va junto a la pieza (centrado sobre su borde inferior) dentro del área del tablero.
+    function updateRotateButton() {
+        if (!btnRotate) return;
+        const piece = selectedPiece;
+        const rot = piece ? (parseInt(piece.dataset.currentRotation) || 0) : 0;
+        if (!piece || gameEnded || piece.classList.contains('correct') || rot === 0) {
+            btnRotate.classList.add('hidden');
+            return;
+        }
+
+        btnRotate.classList.remove('hidden');
+        btnRotate.setAttribute('aria-label', `Girar la pieza ${pieceNumberOf(piece)}`);
+
+        const slotRect = piece.parentElement.getBoundingClientRect();
+        const areaRect = workspaceElement.getBoundingClientRect();
+        const w = btnRotate.offsetWidth;
+        const h = btnRotate.offsetHeight;
+        const clamp = (v, max) => Math.max(0, Math.min(v, max));
+        const left = slotRect.left - areaRect.left + slotRect.width / 2 - w / 2;
+        const top = slotRect.bottom - areaRect.top - h / 2;
+        btnRotate.style.left = `${clamp(left, areaRect.width - w)}px`;
+        btnRotate.style.top = `${clamp(top, areaRect.height - h)}px`;
+    }
+
+    if (btnRotate) {
+        btnRotate.addEventListener('click', () => {
+            const piece = selectedPiece;
+            if (!piece) return;
+            const hadFocus = document.activeElement === btnRotate;
+            rotatePiece(piece);
+            // Si el botón desaparece (pieza derecha o colocada), el foco vuelve a la pieza.
+            if (hadFocus && btnRotate.classList.contains('hidden')) piece.focus();
+        });
+        btnRotate.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && selectedPiece) {
+                e.preventDefault();
+                const piece = selectedPiece;
+                deselectPiece();
+                piece.focus();
+            }
+        });
+    }
+
+    // Tocar fuera del tablero (y fuera del botón "Girar") deselecciona.
+    document.addEventListener('pointerdown', (e) => {
+        if (!selectedPiece) return;
+        if (e.target.closest('#puzzle-board, #btn-rotate')) return;
+        deselectPiece();
+    });
+
+    // Teclado de cada pieza: flechas navegan, Enter/Espacio seleccionan y mueven,
+    // R gira, Escape cancela la selección.
+    function handlePieceKeydown(e) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            handleArrowNavigation(e);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+            handleKeyboardSelect(e);
+        } else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            rotatePiece(e.currentTarget);
+        } else if (e.key === 'Escape' && selectedPiece) {
+            e.preventDefault();
+            e.stopPropagation();
+            deselectPiece();
         }
     }
 
@@ -511,39 +597,47 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 5000);
     }
 
-    function handleRotateClick(e) {
-        rotatePiece(e.currentTarget || e.target);
-    }
-
+    // Gira 90° (desde el botón "Girar" o la tecla R). Una pieza ya derecha no se gira:
+    // así el niño nunca la desordena por error, igual que el botón no aparece para ella.
     function rotatePiece(piece) {
         if (gameEnded || piece.classList.contains('dragging')) return;
         if (piece.classList.contains('correct')) {
             announceToScreenReader('Esta pieza ya está en su lugar.');
             return;
         }
+        if ((parseInt(piece.dataset.currentRotation) || 0) === 0) {
+            announceToScreenReader('Esta pieza ya está derecha. No hace falta girarla.');
+            return;
+        }
 
-        resetIdleTimer();
         const cue = piece.querySelector('.action-indicator');
         if(cue) cue.remove();
+        clearHint();
 
         piece.classList.remove('incorrect', 'correct');
 
-        let currentRot = parseInt(piece.dataset.currentRotation);
-        currentRot = (currentRot + 90) % 360;
+        const currentRot = (parseInt(piece.dataset.currentRotation) + 90) % 360;
         piece.dataset.currentRotation = currentRot;
-        piece.style.transform = `rotate(${currentRot}deg)`;
+        // El ángulo visual se acumula para que la animación (≤ 300 ms) siempre avance 90°
+        // y no dé la vuelta hacia atrás al pasar de 270° a 0°.
+        piece.dataset.visualRotation = (parseInt(piece.dataset.visualRotation) || 0) + 90;
+        setPieceTransform(piece);
 
         moves++;
         updateStatsWithoutAnnounce();
 
         // Validación inmediata: girar nunca muestra equis, solo confirma el acierto.
-        if (validatePiece(piece, false) === 'correct') {
+        const result = validatePiece(piece, false);
+        if (result === 'correct') {
             playSound('success');
             giveFeedback('¡Muy bien! Esa pieza está en su lugar.');
+            if (selectedPiece === piece) setSelection(null);
+            noteProgress();
             checkCompletion();
         } else {
-            const rotationText = currentRot === 0 ? 'orientación correcta' : `rotada ${currentRot} grados`;
-            announceToScreenReader(`Pieza girada, ${rotationText}`);
+            const rotationText = currentRot === 0 ? 'ya está derecha' : `girada ${currentRot} grados`;
+            announceToScreenReader(`Pieza ${pieceNumberOf(piece)} girada, ${rotationText}.`);
+            updateRotateButton(); // se oculta si la pieza quedó derecha
         }
     }
 
@@ -663,7 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         moves++;
         updateStatsWithoutAnnounce();
-        resetIdleTimer();
+        clearHint(); // el tablero cambió: el resaltado de "Ayúdame" ya no aplica
 
         if (other) validatePiece(other, false);
         const result = validatePiece(piece, true);
@@ -672,13 +766,16 @@ document.addEventListener('DOMContentLoaded', () => {
             playSound('success');
             giveFeedback('¡Muy bien! Esa pieza está en su lugar.');
         } else if (result === 'rotate') {
-            giveFeedback('¡Casi! Ahora gírala para que encaje.',
+            giveFeedback('¡Casi! Tócala y usa el botón Girar.',
                 '¡Casi! La pieza está en su lugar pero girada. Presiona R para girarla.');
         } else {
+            // Error amable (HU-F08 CA2): sonido suave y frase positiva, sin "no".
             playSound('error');
-            giveFeedback('Esa pieza no va ahí. ¡Prueba otro lugar!');
+            giveFeedback('¡Buen intento! Prueba en otro lugar.',
+                'Esa casilla no es la suya. ¡Buen intento! Prueba en otro lugar.');
         }
 
+        noteProgress(); // el intercambio también pudo dejar bien colocada la otra pieza
         checkCompletion();
         return true;
     }
@@ -694,7 +791,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setPieceTransform(piece, dx = 0, dy = 0) {
-        const rot = parseInt(piece.dataset.currentRotation) || 0;
+        const rot = parseInt(piece.dataset.visualRotation ?? piece.dataset.currentRotation) || 0;
         const move = (dx || dy) ? `translate(${dx}px, ${dy}px) ` : '';
         piece.style.transform = `${move}rotate(${rot}deg)`;
     }
@@ -729,7 +826,6 @@ document.addEventListener('DOMContentLoaded', () => {
             hoverSlot: null
         };
         piece.setPointerCapture(e.pointerId);
-        resetIdleTimer();
 
         const cue = piece.querySelector('.action-indicator');
         if (cue) cue.remove();
@@ -742,9 +838,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const dy = e.clientY - startY;
 
         if (!pointerState.dragging) {
-            if (!CAN_DRAG() || Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+            if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return; // por debajo del umbral sigue siendo un toque
             pointerState.dragging = true;
-            setSwapSelection(null); // al arrastrar se descarta la selección hecha con toque o teclado
+            setSelection(null); // al arrastrar se descarta la selección hecha con toque o teclado
             piece.classList.add('dragging');
             piece.style.transition = 'none';
         }
@@ -763,69 +859,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (dragging) {
             if (target && target !== piece.parentElement) movePieceToSlot(piece, target);
-        } else if (tapMovesPieces()) {
-            handleTapMove(piece);
-        } else if (CAN_ROTATE()) {
-            rotatePiece(piece);
+        } else {
+            handleTap(piece);
         }
     }
 
     // --- Mover sin arrastrar (WCAG 2.5.7): tocar una pieza y luego tocar su destino ---
-    // Nivel Medio: el toque siempre selecciona/mueve (ahí el toque no gira).
-    // Nivel Difícil: el toque gira por defecto; el botón "Mover tocando" lo cambia a seleccionar/mover.
-    // Nivel Fácil: las piezas no se mueven de casilla, solo se giran.
-
-    const btnTapMode = document.getElementById('btn-tap-mode');
-    let tapMoveMode = false;
-
-    function tapMovesPieces() {
-        return config.difficulty === 'medium' || (config.difficulty === 'hard' && tapMoveMode);
-    }
-
-    function handleTapMove(piece) {
+    // Igual en todos los niveles, sin modos: el toque selecciona; con una pieza
+    // seleccionada, tocar otra la mueve allí; tocar la misma la deselecciona.
+    function handleTap(piece) {
         if (gameEnded) return;
-        resetIdleTimer();
-        const pieceNumber = parseInt(piece.parentElement.dataset.index) + 1;
 
-        if (!selectedPieceForSwap) {
-            setSwapSelection(piece);
-            giveFeedback('¡Bien! Ahora toca dónde va.',
-                `Pieza ${pieceNumber} seleccionada. Toca otra pieza para intercambiarlas.`);
-        } else if (selectedPieceForSwap === piece) {
-            setSwapSelection(null);
-            announceToScreenReader(`Pieza ${pieceNumber} deseleccionada.`);
+        if (!selectedPiece) {
+            selectPiece(piece);
+        } else if (selectedPiece === piece) {
+            deselectPiece();
         } else {
-            const selected = selectedPieceForSwap;
-            setSwapSelection(null);
-            movePieceToSlot(selected, piece.parentElement);
+            moveSelectedTo(piece.parentElement);
         }
     }
 
     // Las piezas ya colocadas no reciben toques (pointer-events: none): el toque llega a su casilla.
     boardElement.addEventListener('click', (e) => {
-        if (!selectedPieceForSwap || gameEnded || !tapMovesPieces()) return;
+        if (!selectedPiece || gameEnded) return;
         const slot = e.target.closest('.drop-zone');
         const piece = slot && slot.children[0];
         if (piece && piece.classList.contains('correct') && e.target === slot) {
             giveFeedback('Esa pieza ya está en su lugar. ¡Toca otra!');
         }
     });
-
-    if (btnTapMode) {
-        btnTapMode.addEventListener('click', () => {
-            tapMoveMode = !tapMoveMode;
-            btnTapMode.setAttribute('aria-pressed', String(tapMoveMode));
-            setSwapSelection(null);
-            resetIdleTimer();
-            if (tapMoveMode) {
-                giveFeedback('Toca una pieza y luego toca dónde va.',
-                    'Mover tocando activado. Toca una pieza y luego toca otra para intercambiarlas.');
-            } else {
-                giveFeedback('Toca una pieza para girarla.',
-                    'Mover tocando desactivado. Al tocar una pieza, gira.');
-            }
-        });
-    }
 
     function handlePointerCancel(e) {
         if (!pointerState || e.pointerId !== pointerState.pointerId) return;
@@ -842,45 +904,23 @@ document.addEventListener('DOMContentLoaded', () => {
         pointerState = null;
     }
 
-    function handleKeyboardRotate(e) {
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') {
-            e.preventDefault();
-            handleRotateClick(e);
-        }
-    }
-
-    function handleKeyboardRotateHard(e) {
-        if (e.key === 'r' || e.key === 'R') {
-            e.preventDefault();
-            handleRotateClick(e);
-        }
-    }
-
-    function handleKeyboardSwap(e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+    // Enter/Espacio: el mismo ciclo que el toque (seleccionar → mover / deseleccionar).
+    function handleKeyboardSelect(e) {
         e.preventDefault();
+        if (gameEnded) return;
 
-        const currentPiece = e.target;
+        const currentPiece = e.currentTarget;
         const currentSlot = currentPiece.parentElement;
         if (!currentSlot || !currentSlot.classList.contains('drop-zone')) return;
 
-        if (!selectedPieceForSwap && currentPiece.classList.contains('correct')) {
+        if (!selectedPiece && currentPiece.classList.contains('correct')) {
             announceToScreenReader('Esta pieza ya está en su lugar.');
-        } else if (!selectedPieceForSwap) {
-            setSwapSelection(currentPiece);
-            const currentIndex = parseInt(currentSlot.dataset.index) + 1;
-            announceToScreenReader(`Pieza ${currentIndex} seleccionada. Navega a otra pieza y presiona Enter para intercambiar.`);
-        } else if (selectedPieceForSwap === currentPiece) {
-            setSwapSelection(null);
-            const currentIndex = parseInt(currentSlot.dataset.index) + 1;
-            announceToScreenReader(`Pieza ${currentIndex} deseleccionada.`);
-        } else {
-            const selected = selectedPieceForSwap;
-            setSwapSelection(null);
-
-            if (movePieceToSlot(selected, currentSlot)) {
-                currentSlot.children[0].focus();
-            }
+        } else if (!selectedPiece) {
+            selectPiece(currentPiece);
+        } else if (selectedPiece === currentPiece) {
+            deselectPiece();
+        } else if (moveSelectedTo(currentSlot)) {
+            currentSlot.children[0].focus(); // el foco sigue a la pieza movida
         }
     }
 
@@ -915,7 +955,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
 
-    // --- Botón de instrucciones: el asistente explica cómo se juega ---
+    // --- Instrucciones (dentro del menú lateral): el asistente explica cómo se juega ---
+    // El nombre accesible es el texto visible del botón (ícono oculto + etiqueta).
 
     const btnListen = document.getElementById('btn-listen');
     let readingInstructions = false;
@@ -927,23 +968,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const icon = btnListen.querySelector('.btn-listen-icon');
         if (reading) {
             if (icon) icon.textContent = '⏹️';
-            if (label) label.textContent = 'Detener';
-            btnListen.setAttribute('aria-label', 'Detener la lectura de las instrucciones');
+            if (label) label.textContent = 'Detener instrucciones';
         } else if (audioEnabled()) {
             if (icon) icon.textContent = '🔊';
-            if (label) label.textContent = 'Instrucciones';
-            btnListen.setAttribute('aria-label', 'Escuchar las instrucciones del juego');
+            if (label) label.textContent = 'Escuchar instrucciones';
         } else {
             // Solo Visual: el botón muestra las instrucciones en la burbuja, sin voz.
             if (icon) icon.textContent = '📖';
-            if (label) label.textContent = 'Instrucciones';
-            btnListen.setAttribute('aria-label', 'Ver las instrucciones del juego');
+            if (label) label.textContent = 'Ver instrucciones';
         }
     }
 
     function playInstructions() {
         if (gameEnded) return;
-        resetIdleTimer();
+        // Se cierra el menú para que el niño vea la burbuja del asistente.
+        if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
 
         if (readingInstructions) {
             stopAssistantVoice();
@@ -952,16 +991,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Frases cortas para el niño; las teclas van aparte, solo al lector de pantalla.
-        const childText = {
-            easy: 'Toca una pieza para girarla. Gírala hasta que quede derecha. ¡Arma toda la imagen!',
-            medium: 'Arrastra cada pieza a su lugar. También puedes tocar una pieza y luego tocar su lugar. ¡Arma toda la imagen!',
-            hard: 'Arrastra cada pieza a su lugar. Tócala para girarla. Con el botón Mover tocando, toca una pieza y luego su lugar. ¡Arma toda la imagen!'
-        }[config.difficulty] || 'Arma toda la imagen.';
-        const keyboardText = {
-            easy: 'Con teclado: usa las flechas para moverte entre piezas y Enter o Espacio para girar.',
-            medium: 'Con teclado: usa las flechas para moverte, Enter para seleccionar una pieza y Enter en otra para intercambiarlas.',
-            hard: 'Con teclado: usa las flechas para moverte, Enter para seleccionar e intercambiar piezas y R para girar.'
-        }[config.difficulty] || '';
+        const moveText = 'Arrastra cada pieza a su lugar. También puedes tocarla y luego tocar su lugar.';
+        const childText = config.difficulty === 'hard'
+            ? `${moveText} Si una pieza está girada, tócala y usa el botón Girar. ¡Arma toda la imagen!`
+            : `${moveText} ¡Arma toda la imagen!`;
+        const keyboardText = `Con teclado: ${keyboardHelpText()}`;
 
         updateMascotMessage(childText);
         announceToScreenReader(`${childText} ${keyboardText}`);
@@ -980,12 +1014,28 @@ document.addEventListener('DOMContentLoaded', () => {
         piece.classList.remove('incorrect', 'correct');
     }
 
-    function resetIdleTimer() {
+    // --- Sugerencia de ayuda tras 20 s sin progreso (HU-F10 CA3) ---
+
+    function restartHelpTimer() {
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => {
-            giveFeedback("¿Necesitas una pista? Toca el foco de abajo.",
-                "¿Necesitas una pista? Usa el botón Pedir pista.");
-        }, 15000);
+        if (gameEnded) return;
+        idleTimer = setTimeout(suggestHelp, HELP_SUGGESTION_MS);
+    }
+
+    function suggestHelp() {
+        if (gameEnded || isPaused) return;
+        giveFeedback('¿Necesitas ayuda? Toca Ayúdame.',
+            '¿Necesitas ayuda? Usa el botón Ayúdame, debajo del tablero.');
+    }
+
+    // Progreso = hay más piezas bien colocadas que antes. Tocar, seleccionar o mover
+    // sin acertar no reinicia la cuenta.
+    function noteProgress() {
+        const placed = document.querySelectorAll('.puzzle-piece.correct').length;
+        if (placed > placedRecord) {
+            placedRecord = placed;
+            restartHelpTimer();
+        }
     }
 
     function updateMascotMessage(message) {
@@ -1001,96 +1051,46 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    if(btnCheck) btnCheck.addEventListener('click', checkSolution);
+    // --- "Ayúdame" (HU-F10): muestra una pieza que falta y la casilla donde va ---
+    // Validación automática: ya no hay botón "Comprobar"; la partida termina sola (checkCompletion).
 
-    function checkSolution() {
-        let correctCount = 0;
-        let hasErrors = false;
-        
-        const allPieces = document.querySelectorAll('.puzzle-piece');
+    function clearHint() {
+        clearTimeout(hintTimeout);
+        document.querySelectorAll('.hint-piece').forEach(el => el.classList.remove('hint-piece'));
+        document.querySelectorAll('.hint-target').forEach(el => el.classList.remove('hint-target'));
+    }
 
-        allPieces.forEach(piece => {
-            piece.classList.remove('correct', 'incorrect');
-            const parent = piece.parentElement;
-            
-            if (!parent.classList.contains('drop-zone')) {
-                piece.classList.add('incorrect');
-                hasErrors = true;
-                return;
-            }
+    function showHelp() {
+        if (gameEnded) return;
+        clearHint();
 
-            const pIndex = parseInt(piece.dataset.correctIndex);
-            const sIndex = parseInt(parent.dataset.index);
-            const rot = parseInt(piece.dataset.currentRotation);
+        const pending = Array.from(document.querySelectorAll('.puzzle-piece:not(.correct)'));
+        // Primero una pieza fuera de su casilla (la seleccionada, si es una de ellas);
+        // si todas están en su casilla, una que solo necesite girar.
+        const misplaced = pending.filter(p => parseInt(p.dataset.correctIndex) !== parseInt(p.parentElement.dataset.index));
+        const piece = misplaced.includes(selectedPiece) ? selectedPiece : (misplaced[0] || pending[0]);
+        if (!piece) return;
 
-            if (pIndex === sIndex && rot === 0) {
-                piece.classList.add('correct');
-                correctCount++;
-            } else {
-                piece.classList.add('incorrect');
-                hasErrors = true;
-            }
-        });
+        hintsUsed++;
+        const targetSlot = slots[parseInt(piece.dataset.correctIndex)];
+        const onlyRotate = targetSlot === piece.parentElement;
+        piece.classList.add('hint-piece');
+        if (!onlyRotate) targetSlot.classList.add('hint-target');
+        hintTimeout = setTimeout(clearHint, 4000);
 
-        if (correctCount === totalPieces) {
-            if (!gameEnded) {
-                gameEnded = true;
-                endGame();
-            }
+        const pieceNumber = pieceNumberOf(piece);
+        if (onlyRotate) {
+            giveFeedback('Esta pieza ya está en su casilla. ¡Solo gírala!',
+                `Ayuda: la pieza ${pieceNumber} ya está en su casilla; solo falta girarla con R o el botón Girar.`);
         } else {
-            const incorrectCount = totalPieces - correctCount;
-            playSound('error');
-            giveFeedback(
-                incorrectCount > 1 ? `Faltan ${incorrectCount} piezas. ¡Sigue intentando!` : 'Falta 1 pieza. ¡Ya casi!',
-                `Resultado: ${correctCount} piezas correctas, ${incorrectCount} piezas incorrectas. Sigue intentando.`);
-            
-            setTimeout(() => {
-                document.querySelectorAll('.incorrect').forEach(el => el.classList.remove('incorrect'));
-            }, 2500);
+            giveFeedback('Esta pieza va aquí.',
+                `Ayuda: la pieza ${pieceNumber} va en la casilla ${parseInt(targetSlot.dataset.index) + 1}, ` +
+                `fila ${Math.floor(targetSlot.dataset.index / config.size) + 1}, ` +
+                `columna ${(targetSlot.dataset.index % config.size) + 1}.`);
         }
     }
 
-    if(btnHelp) btnHelp.addEventListener('click', () => {
-        const slots = document.querySelectorAll('.drop-zone');
-        hintsUsed++;
-        let hintFound = false;
-        let hintMessage = '';
-        let childHint = '';
-        if (gameEnded) return;
-        resetIdleTimer();
-
-        for (let slot of slots) {
-            if (slot.children.length > 0) {
-                const piece = slot.children[0];
-                const pIndex = parseInt(piece.dataset.correctIndex);
-                const sIndex = parseInt(slot.dataset.index);
-                const rot = parseInt(piece.dataset.currentRotation);
-
-                if (pIndex !== sIndex) {
-                    piece.classList.add('incorrect');
-                    hintMessage = `La pieza ${pIndex + 1} no está en su lugar correcto. Intenta moverla.`;
-                    childHint = "Esta pieza no está en su lugar. Intenta moverla.";
-                    setTimeout(() => piece.classList.remove('incorrect'), 2000);
-                    hintFound = true;
-                    break;
-                } else if (rot !== 0) {
-                    piece.classList.add('incorrect');
-                    hintMessage = `La pieza ${pIndex + 1} necesita ser girada. Está rotada ${rot} grados.`;
-                    childHint = "Esta pieza necesita un giro.";
-                    setTimeout(() => piece.classList.remove('incorrect'), 2000);
-                    hintFound = true;
-                    break;
-                }
-            }
-        }
-
-        if (!hintFound) {
-            hintMessage = "¡Todo se ve bien! Presiona Comprobar Solución.";
-            childHint = "¡Todo se ve bien! Toca Comprobar.";
-        }
-
-        giveFeedback(childHint, hintMessage);
-    });
+    if (btnHelp) btnHelp.addEventListener('click', showHelp);
 
     if(btnMenuToggle) {
         btnMenuToggle.addEventListener('click', () => {
@@ -1224,6 +1224,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function endGame() {
         stopTimer();
         clearTimeout(idleTimer);
+        setSelection(null);
+        clearHint();
         const seconds = elapsedSeconds();
         const finalTime = formatTime(seconds);
         if(finalTimeDisplay) finalTimeDisplay.textContent = finalTime;
@@ -1271,48 +1273,59 @@ document.addEventListener('DOMContentLoaded', () => {
         if (savedAvatar && mascotContainer) mascotContainer.innerHTML = savedAvatar;
     }
 
-    if (btnBackMenu) btnBackMenu.addEventListener('click', () => window.location.href = 'revision.html');
-    
-    if (btnCancelGame) {
-        btnCancelGame.addEventListener('click', openExitDialog);
-    }
-
-    // --- Diálogo propio para salir (reemplaza al confirm() nativo) ---
+    // --- Confirmaciones propias del juego (reemplazan a confirm()) ---
+    // "Salir al inicio" y "Volver a revisión" usan la misma ventana: el cronómetro se detiene,
+    // "Seguir jugando" va destacado y recibe el foco, y Escape o tocar fuera vuelven al juego.
 
     const exitOverlay = document.getElementById('exit-overlay');
-    const btnExitConfirm = document.getElementById('btn-exit-confirm');
-    const btnExitCancel = document.getElementById('btn-exit-cancel');
-    let exitTimerWasRunning = false;
+    const backOverlay = document.getElementById('back-overlay');
+    let openConfirm = null;          // { overlay } de la confirmación abierta
+    let confirmTimerWasRunning = false;
 
-    function openExitDialog() {
-        if (!exitOverlay) return;
-        // El cronómetro no corre mientras el diálogo está abierto.
-        exitTimerWasRunning = lastTick !== null;
+    function openConfirmDialog(overlay, safeButton, srMessage) {
+        if (!overlay || openConfirm) return;
+        confirmTimerWasRunning = lastTick !== null;
         stopTimer();
         clearTimeout(idleTimer);
         stopAssistantVoice();
         setListenButton(false);
         if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
-        showOverlay(exitOverlay, btnExitCancel); // el foco empieza en la opción segura
-        announceToScreenReader('¿Salir del juego? Si sales ahora, perderás el avance de este rompecabezas.');
+        openConfirm = overlay;
+        showOverlay(overlay, safeButton); // el foco empieza en la opción segura
+        announceToScreenReader(srMessage);
     }
 
-    function closeExitDialog() {
-        if (!exitOverlay || exitOverlay.classList.contains('hidden')) return;
-        hideOverlay(exitOverlay);
+    function closeConfirmDialog() {
+        if (!openConfirm) return;
+        hideOverlay(openConfirm);
+        openConfirm = null;
         if (btnMenuToggle) btnMenuToggle.focus();
         if (!gameEnded) {
-            if (exitTimerWasRunning && !isPaused) startTimer();
-            resetIdleTimer();
+            if (confirmTimerWasRunning && !isPaused) startTimer();
+            restartHelpTimer();
         }
+        announceToScreenReader('¡Seguimos jugando!');
     }
 
-    if (exitOverlay) {
-        trapModalKeys(exitOverlay, closeExitDialog);
-        exitOverlay.addEventListener('click', (e) => { if (e.target === exitOverlay) closeExitDialog(); });
+    function setupConfirmDialog(overlay, cancelId, confirmId, destination) {
+        if (!overlay) return;
+        trapModalKeys(overlay, closeConfirmDialog);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) closeConfirmDialog(); });
+        const btnCancel = document.getElementById(cancelId);
+        const btnConfirm = document.getElementById(confirmId);
+        if (btnCancel) btnCancel.addEventListener('click', closeConfirmDialog);
+        if (btnConfirm) btnConfirm.addEventListener('click', () => window.location.href = destination);
     }
-    if (btnExitCancel) btnExitCancel.addEventListener('click', closeExitDialog);
-    if (btnExitConfirm) btnExitConfirm.addEventListener('click', () => window.location.href = 'index.html');
+
+    setupConfirmDialog(exitOverlay, 'btn-exit-cancel', 'btn-exit-confirm', 'index.html');
+    setupConfirmDialog(backOverlay, 'btn-back-cancel', 'btn-back-confirm', 'revision.html');
+
+    if (btnCancelGame) btnCancelGame.addEventListener('click', () => openConfirmDialog(exitOverlay,
+        document.getElementById('btn-exit-cancel'),
+        '¿Salir del juego? Si sales ahora, perderás el avance de este rompecabezas.'));
+    if (btnBackMenu) btnBackMenu.addEventListener('click', () => openConfirmDialog(backOverlay,
+        document.getElementById('btn-back-cancel'),
+        '¿Volver a revisión? Si vuelves ahora, perderás el avance de este rompecabezas.'));
     
     if (btnMenu) btnMenu.addEventListener('click', () => window.location.href = 'index.html');
     const btnOtherImage = document.getElementById('btn-other-image');
