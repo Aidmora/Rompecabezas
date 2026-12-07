@@ -65,7 +65,7 @@
         <h1 class="sr-only">Tablero del Rompecabezas</h1>
 
         <button id="btn-menu-toggle" class="btn-icon-menu" type="button" aria-haspopup="dialog" aria-expanded="false">
-            <span class="hamburger-icon" aria-hidden="true">☰</span>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg>
             <span class="btn-icon-menu-label">Menú</span>
         </button>
 
@@ -73,14 +73,14 @@
             <h2 id="game-instruction" style="margin:0; font-size:1rem; color:#666; text-transform:uppercase;">Misión
             </h2>
             <div class="timer-badge">
-                <span class="icon" aria-hidden="true">⏱️</span>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg>
                 <span class="sr-only">Tiempo:</span>
                 <span id="timer">00:00</span>
             </div>
         </div>
 
         <div class="score-badge">
-            <span aria-hidden="true">👆 <span class="score-label">Movs:</span></span><span class="sr-only">Movimientos:</span> <strong id="move-count">0</strong>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-move"></use></svg> <span class="score-label" aria-hidden="true">Movs:</span><span class="sr-only">Movimientos:</span> <strong id="move-count">0</strong>
         </div>
     </header>
 
@@ -90,23 +90,24 @@
             <div class="menu-header">
                 <h3 id="menu-title">Opciones del Juego</h3>
                 <button id="btn-menu-close" class="btn-close-menu" type="button">
-                    <span aria-hidden="true">✕</span> Cerrar
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg> Cerrar
                 </button>
             </div>
             <!-- Opciones secundarias agrupadas aquí para que la pantalla de juego quede sencilla (HU-NF06) -->
             <nav class="menu-controls" aria-label="Opciones">
-                <button id="btn-listen" class="btn-menu-item btn-menu-instructions" type="button">
-                    <span class="btn-listen-icon" aria-hidden="true">📖</span>
-                    <span class="btn-listen-label">Instrucciones</span>
+                <!-- Repite el tutorial guiado (pausa el cronómetro mientras dura) -->
+                <button id="btn-instructions-menu" class="btn-menu-item btn-menu-instructions" type="button"
+                    aria-haspopup="dialog">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg> Instrucciones
                 </button>
                 <button id="btn-pause" class="btn-menu-item btn-pause" type="button">
-                    <span aria-hidden="true">⏸️</span> Pausar juego
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pause"></use></svg> Pausar juego
                 </button>
                 <button id="btn-back-menu" class="btn-menu-item btn-back" type="button">
-                    <span aria-hidden="true">↩️</span> Volver a revisión
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Volver a revisión
                 </button>
                 <button id="btn-cancel-game" class="btn-menu-item btn-cancel-game" type="button">
-                    <span aria-hidden="true">🚪</span> Salir al inicio
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-log-out"></use></svg> Salir al inicio
                 </button>
             </nav>
         </div>
@@ -127,7 +128,7 @@
                      ni lo capture el puntero de la pieza. Se coloca junto a la pieza seleccionada. -->
                 <button id="btn-rotate" class="btn-rotate hidden" type="button"
                     aria-label="Girar la pieza seleccionada">
-                    <span aria-hidden="true">↻</span> Girar
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-rotate-cw"></use></svg> Girar
                 </button>
                 <div id="scattered-layer" class="scattered-layer"></div>
             </div>
@@ -139,11 +140,11 @@
                     <span>¿Cómo debe quedar?</span>
                 </button>
                 <button id="btn-help" class="btn-help" type="button">
-                    <span aria-hidden="true">💡</span> Ayúdame
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-lightbulb"></use></svg> Ayúdame
                 </button>
                 <!-- Solo al terminar, si se cerró la felicitación con Escape: la vuelve a abrir -->
                 <button id="btn-show-results" class="btn-show-results hidden" type="button" aria-haspopup="dialog">
-                    <span aria-hidden="true">🏆</span> Ver resultados
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-trophy"></use></svg> Ver resultados
                 </button>
             </div>
         </section>
@@ -216,7 +217,7 @@
 
     <!-- Aviso visual de poco tiempo (modo cronometrado); el lector de pantalla lo recibe por la región aria-live -->
     <div id="time-warning" class="time-warning hidden" aria-hidden="true">
-        <span>⏰</span> <span class="time-warning-text"></span>
+        <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-alarm-clock"></use></svg> <span class="time-warning-text"></span>
     </div>
 
     <div id="reference-overlay" class="reference-overlay hidden" aria-hidden="true">
@@ -225,7 +226,7 @@
             <h2 id="reference-title">Así debe quedar</h2>
             <img id="reference-full" src="" alt="Imagen de referencia del rompecabezas completo">
             <button id="btn-reference-close" class="btn btn-large btn-save" type="button">
-                <span aria-hidden="true">✕</span> Cerrar
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg> Cerrar
             </button>
         </div>
     </div>
@@ -233,10 +234,10 @@
     <div id="pause-overlay" class="game-overlay hidden" aria-hidden="true">
         <div class="game-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"
             aria-describedby="pause-description" tabindex="-1">
-            <h2 id="pause-title"><span aria-hidden="true">⏸️</span> Juego en pausa</h2>
+            <h2 id="pause-title"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-pause"></use></svg> Juego en pausa</h2>
             <p id="pause-description">El tiempo está detenido. Descansa y sigue cuando quieras.</p>
             <button id="btn-resume" class="btn btn-large btn-save" type="button">
-                <span aria-hidden="true">▶️</span> Continuar
+                <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> Continuar
             </button>
         </div>
     </div>
@@ -244,7 +245,7 @@
     <div id="timeout-overlay" class="game-overlay hidden" aria-hidden="true">
         <div class="game-dialog" role="dialog" aria-modal="true" aria-labelledby="timeout-title"
             aria-describedby="timeout-description" tabindex="-1">
-            <h2 id="timeout-title"><span aria-hidden="true">⏰</span> ¡Se acabó el tiempo!</h2>
+            <h2 id="timeout-title"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-alarm-clock"></use></svg> ¡Se acabó el tiempo!</h2>
             <p id="timeout-description">
                 <span id="timeout-summary">¡Buen trabajo!</span>
                 ¿Quieres un minuto más?
@@ -252,13 +253,13 @@
             <!-- "Más tiempo" va primero, destacado y con el foco; Escape hace lo mismo (WCAG 2.2.1) -->
             <div class="modal-actions">
                 <button id="btn-timeout-more" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
-                    <span aria-hidden="true">⏱️</span> Más tiempo
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-alarm-clock-plus"></use></svg> Más tiempo
                 </button>
                 <button id="btn-timeout-retry" class="dialog-btn dialog-btn-secondary" type="button">
-                    <span aria-hidden="true">🔄</span> Reintentar
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Reintentar
                 </button>
                 <button id="btn-timeout-menu" class="dialog-btn dialog-btn-secondary" type="button">
-                    <span aria-hidden="true">🏠</span> Volver
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Volver
                 </button>
             </div>
         </div>
@@ -272,10 +273,10 @@
             <!-- "Seguir jugando" va primero, destacado y con el foco: es la opción segura -->
             <div class="modal-actions">
                 <button id="btn-exit-cancel" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
-                    <span aria-hidden="true">▶️</span> Seguir jugando
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> Seguir jugando
                 </button>
                 <button id="btn-exit-confirm" class="dialog-btn dialog-btn-secondary" type="button">
-                    <span aria-hidden="true">🚪</span> Salir
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-log-out"></use></svg> Salir
                 </button>
             </div>
         </div>
@@ -288,10 +289,10 @@
             <p id="back-description">Si vuelves ahora, perderás el avance de este rompecabezas.</p>
             <div class="modal-actions">
                 <button id="btn-back-cancel" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
-                    <span aria-hidden="true">▶️</span> Seguir jugando
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> Seguir jugando
                 </button>
                 <button id="btn-back-confirm" class="dialog-btn dialog-btn-secondary" type="button">
-                    <span aria-hidden="true">↩️</span> Volver a revisión
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Volver a revisión
                 </button>
             </div>
         </div>
@@ -327,13 +328,13 @@
 
             <div class="victory-actions">
                 <button id="btn-replay" class="victory-btn vbtn-green" type="button">
-                    <span aria-hidden="true">🔄</span> Jugar de Nuevo
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Jugar de Nuevo
                 </button>
                 <button id="btn-other-image" class="victory-btn vbtn-blue" type="button">
-                    <span aria-hidden="true">🖼️</span> Seleccionar Rompecabezas
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"></use></svg> Seleccionar Rompecabezas
                 </button>
                 <button id="btn-menu" class="victory-btn vbtn-red" type="button">
-                    <span aria-hidden="true">🏠</span> Regresar
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Regresar
                 </button>
             </div>
 
@@ -344,8 +345,29 @@
         </div>
     </div>
 
+    <!-- Tutorial guiado (HU-F01): fuera de main y header, que quedan inertes mientras está abierto.
+         El foco de luz solo dibuja: el elemento resaltado se ve aunque no se pueda tocar. -->
+    <div id="tutorial-overlay" class="tutorial-overlay hidden" aria-hidden="true">
+        <div id="tutorial-spotlight" class="tutorial-spotlight" aria-hidden="true"></div>
+        <div id="tutorial-card" class="tutorial-card" role="dialog" aria-modal="true"
+            aria-labelledby="tutorial-step" aria-describedby="tutorial-text" tabindex="-1">
+            <p id="tutorial-step" class="tutorial-step">Paso 1 de 4</p>
+            <p id="tutorial-text" class="tutorial-text"></p>
+            <div class="tutorial-actions">
+                <button id="btn-tutorial-skip" class="dialog-btn dialog-btn-secondary" type="button">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-skip-forward"></use></svg> Saltar
+                </button>
+                <button id="btn-tutorial-next" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <svg class="icon icon--lg tutorial-next-icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+                    <span class="tutorial-next-label">Siguiente</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
 
+    <script src="js/iconos.js"></script>
     <script src="js/juego.js"></script>
 </body>
 

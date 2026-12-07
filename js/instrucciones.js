@@ -15,6 +15,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // "Ver el tutorial": abre el juego mostrando el tutorial guiado aunque ya se haya visto.
+    const btnTutorial = document.getElementById('btn-tutorial');
+    if (btnTutorial) {
+        btnTutorial.addEventListener('click', () => {
+            window.location.href = 'juego.html?tutorial=1';
+        });
+    }
+
     if (btnBack) {
         btnBack.addEventListener('click', () => {
             window.location.href = 'index.html';
