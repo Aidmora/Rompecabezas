@@ -38,16 +38,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadSavedAvatar() {
-        const savedAvatar = localStorage.getItem('savedAvatarSVG');
+        const savedAvatar = almacen.get('savedAvatarSVG');
         if (savedAvatar && mascotContainer) {
             mascotContainer.innerHTML = savedAvatar;
         }
     }
 
     function loadUserPreferences() {
-        const savedConfig = localStorage.getItem('puzzleConfig');
+        const savedConfig = almacen.get('puzzleConfig');
         if (savedConfig) {
-            const config = JSON.parse(savedConfig);
+            const config = almacen.parse(savedConfig, {});
             if (userTimeDisplay) userTimeDisplay.textContent = getLabel(config.time, 'time');
             if (userLevelDisplay) userLevelDisplay.textContent = getLabel(config.difficulty, 'diff');
         }

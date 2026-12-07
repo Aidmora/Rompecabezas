@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAvatarSelection();
 
     function initAvatarSelection() {
-        const savedAvatar = localStorage.getItem('savedAvatarSVG');
+        const savedAvatar = almacen.get('savedAvatarSVG');
 
         if (savedAvatar) {
             tempAvatarHTML = savedAvatar;
@@ -69,8 +69,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Recupera el tipo y el color guardados la última vez.
-    const savedId = localStorage.getItem('savedAvatarId');
-    const savedColor = localStorage.getItem('savedAvatarColor') || '';
+    const savedId = almacen.get('savedAvatarId');
+    const savedColor = almacen.get('savedAvatarColor') || '';
     const savedOption = optionsArray.find(o => o.dataset.id === savedId);
     if (savedOption) {
         selectedOption = savedOption;
@@ -165,9 +165,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnSaveAvatar) {
         btnSaveAvatar.addEventListener('click', () => {
             if (tempAvatarHTML) {
-                localStorage.setItem('savedAvatarSVG', tempAvatarHTML);
-                if (selectedOption) localStorage.setItem('savedAvatarId', selectedOption.dataset.id);
-                localStorage.setItem('savedAvatarColor', selectedColor);
+                almacen.set('savedAvatarSVG', tempAvatarHTML);
+                if (selectedOption) almacen.set('savedAvatarId', selectedOption.dataset.id);
+                almacen.set('savedAvatarColor', selectedColor);
 
                 const originalText = btnSaveAvatar.textContent;
                 btnSaveAvatar.textContent = "¡Guardado!";

@@ -345,10 +345,35 @@
         </div>
     </div>
 
-    <!-- El tutorial guiado (HU-F01) lo crea js/tutorial.js al final del body, fuera de main y header -->
+    <!-- Tutorial de práctica (HU-F01): partida guiada de 2 × 2 sobre el tablero real.
+         No es una ventana modal: el niño juega en el tablero. El velo oscuro es solo visual
+         (no bloquea toques); lo que no toca usar en cada paso queda inerte desde juego.js. -->
+    <div id="practice-layer" class="practice-layer hidden" aria-hidden="true">
+        <div id="practice-spotlight" class="tutorial-spotlight" aria-hidden="true"></div>
+        <div id="practice-hand" class="practice-hand hidden" aria-hidden="true">
+            <svg class="icon practice-hand-icon" aria-hidden="true" focusable="false"><use href="#i-pointer"></use></svg>
+        </div>
+    </div>
+    <section id="practice-card" class="tutorial-card practice-card hidden" aria-labelledby="practice-step">
+        <p id="practice-step" class="tutorial-step">Práctica · Paso 1 de 5</p>
+        <p id="practice-text" class="tutorial-text"></p>
+        <p id="practice-cheer" class="practice-cheer hidden">
+            <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
+            <span class="practice-cheer-text"></span>
+        </p>
+        <div class="tutorial-actions">
+            <button id="btn-practice-skip" class="dialog-btn dialog-btn-secondary" type="button">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-skip-forward"></use></svg> Saltar
+            </button>
+            <button id="btn-practice-next" class="dialog-btn dialog-btn-blue dialog-btn-main hidden" type="button">
+                <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> ¡A jugar!
+            </button>
+        </div>
+    </section>
 
     <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
 
+    <script src="js/almacen.js"></script>
     <script src="js/iconos.js"></script>
     <script src="js/tutorial.js"></script>
     <script src="js/juego.js"></script>

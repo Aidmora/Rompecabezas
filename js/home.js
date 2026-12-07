@@ -26,6 +26,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Ajuste de Ajustes "Mostrar el tutorial al iniciar": activado salvo que se haya elegido "No".
+    function tutorialSettingOn() {
+        try {
+            const config = JSON.parse(localStorage.getItem('puzzleConfig') || '{}');
+            return config.tutorial !== 'off';
+        } catch (err) {
+            return true;
+        }
+    }
+
     function speak(text) {
         if (!audioEnabled() || !('speechSynthesis' in window)) return;
         window.speechSynthesis.cancel();
@@ -62,6 +72,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ],
         storageKey: 'rompecabezas.tutorialMenuVisto',
         queryParam: 'recorrido',
+        // Ajuste "Mostrar el tutorial al iniciar" activado (por defecto): una vez por sesión
+        // del navegador, no cada vez que se vuelve al menú. Desactivado: solo la primera vez.
+        repeatOnStart: tutorialSettingOn,
+        sessionKey: 'rompecabezas.tutorialMenuSesion',
         inertSelector: 'body > .skip-link, body > .user-info-panel, body > header, body > main, body > aside',
         lastLabel: '¡Listo!',
         lastIcon: 'check',

@@ -51,6 +51,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let placedRecord = 0;     // mayor número de piezas correctas alcanzado
     let hintTimeout;          // quita el resaltado de "Ayúdame"
     let boardWidth, boardHeight;
+    // "Jugar de nuevo" y "Reintentar" recargan con ?repetir=1: es la misma partida otra vez,
+    // así que el tutorial no se repite aunque el ajuste "Mostrar el tutorial al iniciar" esté activado.
+    const REPLAY_URL = 'juego.html?repetir=1';
+    let isReplay = false;
 
     initGame();
     loadSavedAvatar(); 
@@ -69,21 +73,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
         imageSrc = storageGet('selectedPuzzleImage') || 'assets/images/perro.jpg';
 
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('repetir') === '1') {
+            isReplay = true;
+            params.delete('repetir'); // recargar a mano (F5) vuelve a contar como partida nueva
+            const query = params.toString();
+            history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
+        }
+
         setupReferenceImage();
 
         requestAnimationFrame(() => {
             setupBoardDimensions();
-            generatePuzzle();
-            setupBoardDimensions(); // otra vez, ya con las casillas creadas (cuenta su borde)
-            // La partida (cronómetro, ayuda a los 20 s) empieza cuando termina el tutorial;
-            // si el niño ya lo vio, empieza de inmediato (HU-F01).
-            if (shouldShowTutorial()) startTutorial({ firstTime: true });
-            else startGame();
+            // Tutorial de práctica (HU-F01): arma su propio tablero de 2 × 2 y, al terminar,
+            // el de la partida real. Si no toca mostrarlo, la partida empieza de inmediato.
+            if (shouldShowTutorial()) {
+                startPractice();
+            } else {
+                generatePuzzle();
+                setupBoardDimensions(); // otra vez, ya con las casillas creadas (cuenta su borde)
+                startGame();
+            }
         });
 
         window.addEventListener('resize', () => {
             setupBoardDimensions();
-            if (gameTutorial) gameTutorial.reposition(); // el tablero cambió de tamaño
+            positionPractice(); // el tablero cambió de tamaño
         });
     }
 
@@ -214,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let focusBeforeTimeUp = null;    // dónde estaba el foco cuando se acabó el tiempo
     if (timeoutOverlay) trapModalKeys(timeoutOverlay, addMoreTime);
     if (btnTimeoutMore) btnTimeoutMore.addEventListener('click', addMoreTime);
-    if (btnTimeoutRetry) btnTimeoutRetry.addEventListener('click', () => location.reload());
+    if (btnTimeoutRetry) btnTimeoutRetry.addEventListener('click', () => window.location.href = REPLAY_URL);
     if (btnTimeoutMenu) btnTimeoutMenu.addEventListener('click', () => window.location.href = 'index.html');
 
     // Suma 60 s y continúa la MISMA partida: las piezas no se tocan. Revierte todo lo que
@@ -278,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showOverlay(overlay, document.getElementById('btn-reference-close'));
         speakAssistant('Así debe quedar.');
         announceToScreenReader('Imagen de referencia abierta. Así debe quedar el rompecabezas. Presiona Escape para cerrar.');
+        practiceAfter('reference-open');
     }
 
     function closeReference(restoreFocus = true) {
@@ -286,6 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideOverlay(overlay);
         const btnReference = document.getElementById('btn-reference');
         if (restoreFocus && btnReference) btnReference.focus();
+        practiceAfter('reference-close');
     }
 
     // Puntaje (RF9): 100 puntos por pieza, menos 2 por movimiento, 1 por segundo y 20 por cada "Ayúdame",
@@ -726,7 +743,7 @@ document.addEventListener('DOMContentLoaded', () => {
         piece.dataset.visualRotation = (parseInt(piece.dataset.visualRotation) || 0) + 90;
         setPieceTransform(piece);
 
-        moves++;
+        if (!practice) moves++; // la práctica no cuenta movimientos
         updateStatsWithoutAnnounce();
 
         // Validación inmediata: girar nunca muestra equis, solo confirma el acierto.
@@ -742,6 +759,7 @@ document.addEventListener('DOMContentLoaded', () => {
             announceToScreenReader(`Pieza ${pieceNumberOf(piece)} girada, ${rotationText}.`);
             updateRotateButton(); // se oculta si la pieza quedó derecha
         }
+        practiceAfter('rotate');
     }
 
     // Comprueba posición y orientación de una pieza y la marca al instante.
@@ -833,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function checkCompletion() {
-        if (gameEnded) return;
+        if (gameEnded || practice) return; // la práctica nunca termina la partida
         const allPieces = document.querySelectorAll('.puzzle-piece');
         if (Array.from(allPieces).every(p => p.classList.contains('correct'))) {
             gameEnded = true;
@@ -858,7 +876,7 @@ document.addEventListener('DOMContentLoaded', () => {
         targetSlot.appendChild(piece);
         resetPieceStyle(piece);
 
-        moves++;
+        if (!practice) moves++; // la práctica no cuenta movimientos
         updateStatsWithoutAnnounce();
         clearHint(); // el tablero cambió: el resaltado de "Ayúdame" ya no aplica
 
@@ -880,6 +898,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         noteProgress(); // el intercambio también pudo dejar bien colocada la otra pieza
         checkCompletion();
+        practiceAfter('move');
         return true;
     }
 
@@ -930,7 +949,9 @@ document.addEventListener('DOMContentLoaded', () => {
             dragging: false,
             hoverSlot: null
         };
-        piece.setPointerCapture(e.pointerId);
+        // Algunos eventos sintéticos (tecnologías de apoyo, pruebas) no tienen un puntero activo:
+        // sin captura, el arrastre sigue funcionando con los eventos de la propia pieza.
+        try { piece.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
 
         const cue = piece.querySelector('.action-indicator');
         if (cue) cue.remove();
@@ -1060,70 +1081,404 @@ document.addEventListener('DOMContentLoaded', () => {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
 
-    // --- Tutorial guiado (HU-F01, HU-F09 CA3) ---
-    // Componente común en js/tutorial.js. Aparece la primera vez que se entra al juego (o con
-    // juego.html?tutorial=1 desde la pantalla de Instrucciones) y se repite desde "Instrucciones"
-    // en el menú lateral; a mitad de partida congela el tiempo, como la pausa.
+    // --- Tutorial de práctica (HU-F01, HU-F09 CA3, HU-F04/F05/F06, HU-F10) ---
+    // Una partida guiada de 2 × 2 con la imagen elegida, sin cronómetro, puntaje ni movimientos.
+    // Usa el motor real: las acciones pasan por movePieceToSlot, rotatePiece, validatePiece,
+    // showHelp y openReference/closeReference, que avisan a practiceAfter(). Al terminar (o al
+    // saltar) empieza la partida real con la configuración elegida.
+    //
+    // Tablero de práctica (casilla → pieza, giro): las piezas 0 y 1 están cruzadas (paso 1: arrastrar),
+    // las 2 y 3 también (paso 2: tocar y tocar); la 2 está girada 270° (paso 3: un "Girar" la endereza)
+    // y la 3 queda girada 180° para que "Ayúdame" tenga algo que mostrar (paso 4).
 
-    const gameTutorial = window.createTutorial ? window.createTutorial({
-        steps: [
-            { target: 'game-workspace', text: 'Arrastra o toca las piezas para armar la figura.' },
-            { target: 'btn-reference', text: 'Toca aquí para ver la figura completa.' },
-            { target: 'btn-help', text: '¿Te trabaste? Toca aquí y te ayudo.' },
-            { target: 'btn-menu-toggle', text: 'Aquí puedes pausar, ver instrucciones o salir.' }
-        ],
+    const PRACTICE_LAYOUT = [
+        { correctIndex: 1, rotation: 0 }, { correctIndex: 0, rotation: 0 },
+        { correctIndex: 3, rotation: 180 }, { correctIndex: 2, rotation: 270 }
+    ];
+    const PRACTICE_TOTAL = 5;
+    const PRACTICE_REPEAT_MS = 8000;    // sin acción: se repite la instrucción y aparece la mano
+    const PRACTICE_AUTO_MS = 20000;     // sin acción: el asistente lo hace ("Mira, así se hace")
+    const PRACTICE_MAX_ATTEMPTS = 2;    // intentos fallidos antes de que lo haga el asistente
+    const PRACTICE_ADVANCE_MS = 1500;   // celebración antes del paso siguiente
+    const PRACTICE_CHEERS = ['¡Muy bien!', '¡Excelente!', '¡Lo lograste!'];
+    const KEYS_MOVE = 'Con teclado: ve con las flechas a la pieza marcada, presiona Enter, ' +
+        've con las flechas hasta su lugar y presiona Enter otra vez.';
+
+    const practiceLayer = document.getElementById('practice-layer');
+    const practiceSpot = document.getElementById('practice-spotlight');
+    const practiceHand = document.getElementById('practice-hand');
+    const practiceCard = document.getElementById('practice-card');
+    const btnPracticeSkip = document.getElementById('btn-practice-skip');
+    const btnPracticeNext = document.getElementById('btn-practice-next');
+    const btnReferenceEl = document.getElementById('btn-reference');
+    const btnInstructionsMenu = document.getElementById('btn-instructions-menu');
+    const practicePolicy = window.createTutorialPolicy ? window.createTutorialPolicy({
         storageKey: 'rompecabezas.tutorialVisto',
         queryParam: 'tutorial',
-        inertSelector: 'body > .skip-link, body > header, body > main, body > aside',
-        lastLabel: '¡A jugar!',
-        lastIcon: 'play',
-        speak: (text) => speakAssistant(text),           // solo si el estímulo incluye sonido
-        stopSpeaking: stopAssistantVoice,
-        announce: announceToScreenReader,                 // la única región aria-live del juego
-        onStep: updateMascotMessage,
-        // En el primer paso, el lector de pantalla oye además cómo se juega con teclado.
-        extraAnnouncement: (index) => index === 0 ? ` Con teclado: ${keyboardHelpText()}` : '',
-        onFinish: ({ context }) => finishTutorial(context)
+        // Ajuste "Mostrar el tutorial al iniciar" activado (por defecto): en cada partida nueva,
+        // salvo "Jugar de nuevo" / "Reintentar". Desactivado: solo la primera vez.
+        repeatOnStart: () => config.tutorial !== 'off',
+        skipNow: () => isReplay
     }) : null;
-    const btnInstructionsMenu = document.getElementById('btn-instructions-menu');
+
+    let practice = null; // estado mientras dura la práctica
+    const practicePiece = (i) => document.getElementById(`piece-${i}`);
+    const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Pasos: qué resaltar, qué decir, qué cuenta como hecho y cómo lo hace el asistente.
+    const PRACTICE_STEPS = [
+        {   // 1. Arrastrar (HU-F04)
+            text: () => 'Arrastra la pieza marcada hasta donde dice Aquí.',
+            keys: () => KEYS_MOVE,
+            spot: () => workspaceElement,
+            focus: () => practicePiece(0),
+            mark: () => { practicePiece(0).classList.add('hint-piece'); slots[0].classList.add('hint-target'); },
+            gesture: () => ({ type: 'drag', from: practicePiece(0), to: slots[0] }),
+            done: () => practicePiece(0).parentElement === slots[0],
+            demo: async () => { movePieceToSlot(practicePiece(0), slots[0]); }
+        },
+        {   // 2. Tocar la pieza y luego su lugar (HU-F06)
+            text: () => 'Toca la pieza marcada y luego toca donde dice Aquí.',
+            keys: () => KEYS_MOVE,
+            spot: () => workspaceElement,
+            focus: () => practicePiece(2),
+            mark: () => { practicePiece(2).classList.add('hint-piece'); slots[2].classList.add('hint-target'); },
+            gesture: () => ({ type: 'tap2', from: practicePiece(2), to: slots[2] }),
+            done: () => practicePiece(2).parentElement === slots[2],
+            demo: async () => {
+                setSelection(practicePiece(2));
+                await wait(700);
+                if (practice) moveSelectedTo(slots[2]);
+            }
+        },
+        {   // 3. Tocar la pieza girada y luego "Girar" (HU-F05)
+            text: () => 'Toca la pieza girada y luego el botón Girar.',
+            keys: () => 'Con teclado: ve con las flechas a la pieza marcada y presiona R para girarla.',
+            spot: () => workspaceElement,
+            focus: () => practicePiece(2),
+            mark: () => { practicePiece(2).classList.add('hint-piece'); },
+            gesture: () => ({ type: 'tap2', from: practicePiece(2), to: practicePiece(2), toBottom: true }),
+            done: () => practicePiece(2).classList.contains('correct'),
+            demo: async () => {
+                setSelection(practicePiece(2));
+                await wait(700);
+                if (practice) rotatePiece(practicePiece(2));
+            }
+        },
+        {   // 4. "¿Cómo debe quedar?" y "Ayúdame" (HU-F09, HU-F10), en tres partes
+            text: (sub) => [
+                'Toca ¿Cómo debe quedar? para ver la figura completa.',
+                'Mírala bien y toca Cerrar.',
+                'Ahora toca Ayúdame para ver dónde va una pieza.'][sub],
+            keys: (sub) => [
+                'Con teclado: presiona Tab hasta ¿Cómo debe quedar? y luego Enter.',
+                'Con teclado: presiona Enter en Cerrar o la tecla Escape.',
+                'Con teclado: presiona Tab hasta Ayúdame y luego Enter.'][sub],
+            spot: (sub) => [btnReferenceEl, document.getElementById('reference-dialog'), btnHelp][sub],
+            focus: (sub) => [btnReferenceEl, null, btnHelp][sub],
+            mark: () => {},
+            gesture: (sub) => ({ type: 'point', to: [btnReferenceEl, document.getElementById('btn-reference-close'), btnHelp][sub] }),
+            demo: async () => {
+                if (practice.sub === 0) { openReference(); await wait(1500); }
+                if (practice && practice.sub === 1) { closeReference(); await wait(700); }
+                if (practice && practice.sub === 2) showHelp();
+            }
+        },
+        {   // 5. Dónde está el menú (solo informativo)
+            text: () => 'Aquí está el menú: pausa, instrucciones y salir.',
+            keys: () => 'El menú está arriba a la izquierda. Presiona ¡A jugar! para empezar la partida.',
+            spot: () => btnMenuToggle,
+            focus: () => btnPracticeNext,
+            mark: () => {},
+            gesture: () => ({ type: 'point', to: btnMenuToggle }),
+            demo: async () => finishPractice(false)
+        }
+    ];
+
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     function shouldShowTutorial() {
-        return !!gameTutorial && gameTutorial.shouldShow();
+        return !!practicePolicy && practicePolicy.shouldShow();
     }
 
-    function startTutorial({ firstTime }) {
-        if (!gameTutorial || gameTutorial.isOpen()) {
-            if (firstTime) startGame(); // sin tutorial disponible, la partida empieza igual
+    // Disposición del tablero: [{ correctIndex, rotation, visual? }] por casilla.
+    function readArrangement() {
+        return slots.map(slot => {
+            const p = slot.firstElementChild;
+            return { correctIndex: +p.dataset.correctIndex, rotation: +p.dataset.currentRotation, visual: +p.dataset.visualRotation };
+        });
+    }
+
+    function applyArrangement(arrangement) {
+        setSelection(null);
+        clearHint();
+        arrangement.forEach((item, slotIndex) => {
+            const piece = document.getElementById(`piece-${item.correctIndex}`);
+            slots[slotIndex].appendChild(piece);
+            resetPieceStyle(piece);
+            piece.dataset.currentRotation = item.rotation;
+            piece.dataset.visualRotation = item.visual ?? item.rotation;
+            setPieceTransform(piece);
+        });
+        slots.forEach(slot => validatePiece(slot.firstElementChild, false));
+        // Foco itinerante: una sola parada de tabulación en el tablero.
+        boardElement.querySelectorAll('.puzzle-piece').forEach(p => p.setAttribute('tabindex', '-1'));
+        slots[0].firstElementChild.setAttribute('tabindex', '0');
+        document.querySelectorAll('.action-indicator').forEach(cue => cue.remove());
+        updateRotateButton();
+    }
+
+    // Empieza la práctica. resume = true si se pidió desde el menú a mitad de partida:
+    // se guarda el tablero real y se restaura al terminar.
+    function startPractice({ resume = false } = {}) {
+        if (practice || !practiceLayer) {
+            if (!practice && !resume) startGame();
             return;
         }
-        const timerWasRunning = lastTick !== null;
+        const saved = resume ? {
+            arrangement: readArrangement(),
+            timerWasRunning: lastTick !== null,
+            ended: gameEnded
+        } : null;
         stopTimer();
         clearTimeout(idleTimer);
         if (pointerState) endPointerInteraction();
-        setSelection(null);
-        clearHint();
         closeReference(false);
         if (!sideMenuOverlay.classList.contains('hidden')) closeSideMenu();
-        gameTutorial.start({ firstTime, timerWasRunning });
+        hideTimeWarning();
+
+        practice = { step: 0, sub: 0, attempts: 0, timers: [], realConfig: config, saved,
+            snapshot: null, busy: false, demo: false };
+        gameEnded = false;
+        config = { ...practice.realConfig, size: 2, difficulty: 'hard' };
+        setupBoardDimensions();
+        generatePuzzle();
+        setupBoardDimensions();
+        applyArrangement(PRACTICE_LAYOUT);
+        gameInstruction.textContent = 'Práctica';
+        const boardInstruction = document.getElementById('board-instruction');
+        if (boardInstruction) boardInstruction.textContent = 'Práctica: sigue los pasos';
+
+        btnMenuToggle.inert = true; // el menú solo se muestra en el último paso
+        practiceLayer.classList.remove('hidden');
+        practiceCard.classList.remove('hidden');
+        goToPracticeStep(0);
     }
 
-    // Al terminar o saltar: la primera vez empieza la partida; si se repitió, sigue donde estaba.
-    function finishTutorial({ firstTime, timerWasRunning }) {
-        if (firstTime) {
-            startGame();
-            const firstPiece = boardElement.querySelector('.puzzle-piece[tabindex="0"]');
-            if (firstPiece) firstPiece.focus({ preventScroll: true });
-        } else {
-            focusBack(btnMenuToggle, btnMenuToggle);
-            if (!gameEnded) {
-                if (timerWasRunning && !isPaused) startTimer();
-                restartHelpTimer();
-                assistantSay('¡Sigamos jugando!');
+    function goToPracticeStep(index) {
+        if (!practice) return;
+        if (index >= PRACTICE_TOTAL) { finishPractice(false); return; }
+        Object.assign(practice, { step: index, sub: 0, attempts: 0, busy: false, demo: false });
+        practice.snapshot = readArrangement();
+
+        // Solo se puede usar lo que el paso necesita (el velo oscuro no bloquea toques).
+        const boardStep = index <= 2;
+        workspaceElement.inert = !boardStep;
+        btnReferenceEl.inert = index !== 3;
+        btnHelp.inert = index !== 3;
+        btnPracticeNext.classList.toggle('hidden', index !== 4);
+        document.getElementById('practice-cheer').classList.add('hidden');
+        clearHint();
+        PRACTICE_STEPS[index].mark();
+        showPracticeInstruction({ speakIt: true });
+    }
+
+    // Muestra (y dice, y anuncia) la instrucción del paso o subpaso actual.
+    function showPracticeInstruction({ speakIt }) {
+        const step = PRACTICE_STEPS[practice.step];
+        const text = step.text(practice.sub);
+        document.getElementById('practice-step').textContent = `Práctica · Paso ${practice.step + 1} de ${PRACTICE_TOTAL}`;
+        document.getElementById('practice-text').textContent = text;
+        positionPractice({ scroll: true });
+        if (practice.demo) return; // mientras el asistente hace la acción, no se repite la instrucción
+        updateMascotMessage(text);
+        if (speakIt) speakAssistant(text);
+        announceToScreenReader(`Práctica, paso ${practice.step + 1} de ${PRACTICE_TOTAL}. ${text} ${step.keys(practice.sub)}` +
+            ' Para saltar la práctica, presiona Escape.');
+        const focusTarget = step.focus(practice.sub);
+        if (focusTarget && !focusTarget.closest('[inert]')) focusTarget.focus({ preventScroll: true });
+        restartPracticeTimers();
+    }
+
+    function positionPractice({ scroll = false } = {}) {
+        if (!practice || !window.placeTutorialCard) return;
+        const target = PRACTICE_STEPS[practice.step].spot(practice.sub);
+        if (target && target.getClientRects().length) window.placeTutorialCard(target, practiceSpot, practiceCard, { scroll });
+    }
+
+    function clearPracticeTimers() {
+        if (!practice) return;
+        practice.timers.forEach(clearTimeout);
+        practice.timers = [];
+    }
+
+    // 8 s sin acción: instrucción otra vez y la mano. 20 s: lo hace el asistente.
+    function restartPracticeTimers() {
+        clearPracticeTimers();
+        practice.timers.push(setTimeout(repeatPracticeInstruction, PRACTICE_REPEAT_MS));
+        practice.timers.push(setTimeout(practiceDemo, PRACTICE_AUTO_MS));
+    }
+
+    function repeatPracticeInstruction() {
+        if (!practice || practice.busy) return;
+        const step = PRACTICE_STEPS[practice.step];
+        const text = step.text(practice.sub);
+        speakAssistant(text);
+        announceToScreenReader(`${text} ${step.keys(practice.sub)}`);
+        playPracticeGesture();
+    }
+
+    // --- Mano que muestra el gesto (SVG). Con prefers-reduced-motion se queda quieta. ---
+
+    function pointOf(el, { bottom = false } = {}) {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: bottom ? r.bottom - 6 : r.top + r.height / 2 };
+    }
+
+    function hidePracticeHand() {
+        practiceHand.getAnimations?.().forEach(a => a.cancel());
+        practiceHand.classList.add('hidden');
+    }
+
+    async function playPracticeGesture() {
+        if (!practice) return;
+        const g = PRACTICE_STEPS[practice.step].gesture(practice.sub);
+        if (!g || !g.to) return;
+        const to = pointOf(g.to, { bottom: g.toBottom });
+        const from = g.from ? pointOf(g.from) : to;
+        const at = (p, scale = 1) => ({ left: `${p.x}px`, top: `${p.y}px`, transform: `translate(-30%, -15%) scale(${scale})` });
+        practiceHand.classList.remove('hidden');
+
+        if (reducedMotion() || !practiceHand.animate) {
+            // Sin animación: la mano queda sobre la pieza y el destino ya dice "Aquí".
+            Object.assign(practiceHand.style, at(g.type === 'point' ? to : from));
+            await wait(2500);
+            hidePracticeHand();
+            return;
+        }
+        const frames = {
+            drag: [at(from), at(from, 0.85), at(to, 0.85), at(to)],
+            tap2: [at(from), at(from, 0.8), at(from), at(to), at(to, 0.8), at(to)],
+            point: [at(to), at(to, 0.8), at(to), at(to, 0.8), at(to)]
+        }[g.type];
+        const animation = practiceHand.animate(frames, { duration: 1400, easing: 'ease-in-out', iterations: 2 });
+        try { await animation.finished; } catch (err) { /* cancelada */ }
+        hidePracticeHand();
+    }
+
+    // 2 intentos fallidos o 20 s sin acción: el asistente hace la acción con las funciones reales.
+    async function practiceDemo() {
+        if (!practice || practice.busy || practice.demo) return;
+        practice.demo = true;
+        clearPracticeTimers();
+        const stepIndex = practice.step;
+        assistantSay('Mira, así se hace.');
+        announceToScreenReader('Mira, así se hace. El asistente hace este paso por ti.');
+        await playPracticeGesture();
+        // Si el niño lo hizo mientras miraba la mano, ya se está celebrando: no se repite.
+        if (!practice || practice.step !== stepIndex || practice.busy) return;
+        await PRACTICE_STEPS[stepIndex].demo();
+    }
+
+    // Aviso de las funciones del juego: 'move', 'rotate', 'help', 'reference-open', 'reference-close'.
+    function practiceAfter(type) {
+        if (!practice || practice.busy) return;
+        const index = practice.step;
+
+        if (index <= 2) {
+            if (type !== 'move' && type !== 'rotate') return;
+            if (PRACTICE_STEPS[index].done()) { celebratePractice(); return; }
+            // Acción equivocada: mensaje amable, sin rojo, y la pieza vuelve a su lugar.
+            practice.busy = true;
+            practice.attempts++;
+            clearPracticeTimers();
+            assistantSay('Casi, inténtalo otra vez.');
+            announceToScreenReader(`Casi, inténtalo otra vez. La pieza vuelve a su lugar. ${PRACTICE_STEPS[index].keys(0)}`);
+            setTimeout(() => {
+                if (!practice) return;
+                applyArrangement(practice.snapshot);
+                PRACTICE_STEPS[index].mark();
+                practice.busy = false;
+                if (practice.attempts >= PRACTICE_MAX_ATTEMPTS) practiceDemo();
+                else restartPracticeTimers();
+            }, 900);
+        } else if (index === 3) {
+            if (type === 'reference-open' && practice.sub === 0) { practice.sub = 1; showPracticeInstruction({ speakIt: false }); }
+            else if (type === 'reference-close' && practice.sub === 1) {
+                practice.sub = 2;
+                showPracticeInstruction({ speakIt: true });
             }
+            else if (type === 'help' && practice.sub === 2) celebratePractice();
         }
     }
 
-    if (btnInstructionsMenu) btnInstructionsMenu.addEventListener('click', () => startTutorial({ firstTime: false }));
+    function celebratePractice() {
+        if (!practice) return;
+        practice.busy = true;
+        clearPracticeTimers();
+        hidePracticeHand();
+        const phrase = PRACTICE_CHEERS[Math.floor(Math.random() * PRACTICE_CHEERS.length)];
+        const cheer = document.getElementById('practice-cheer');
+        cheer.querySelector('.practice-cheer-text').textContent = phrase;
+        cheer.classList.remove('hidden');
+        // Los pasos 1 y 3 ya sonaron con el acierto del juego; aquí suena en los demás.
+        if (practice.step === 1 || practice.step === 3) playSound('success');
+        assistantSay(phrase);
+        announceToScreenReader(`${phrase} Pasamos al siguiente paso.`);
+        const next = practice.step + 1;
+        setTimeout(() => goToPracticeStep(next), PRACTICE_ADVANCE_MS);
+    }
+
+    // "¡A jugar!", "Saltar" y Escape: termina la práctica y empieza (o retoma) la partida real.
+    function finishPractice() {
+        if (!practice) return;
+        const { realConfig, saved } = practice;
+        clearPracticeTimers();
+        hidePracticeHand();
+        practice = null;
+        if (practicePolicy) practicePolicy.markSeen();
+        stopAssistantVoice();
+        closeReference(false);
+        clearHint();
+        practiceLayer.classList.add('hidden');
+        practiceCard.classList.add('hidden');
+        [workspaceElement, btnReferenceEl, btnHelp, btnMenuToggle].forEach(el => { el.inert = false; });
+
+        config = realConfig;
+        setupBoardDimensions();
+        generatePuzzle();
+        setupBoardDimensions();
+
+        if (saved) {
+            // Repetida desde el menú: vuelve el tablero tal como estaba y el tiempo sigue.
+            applyArrangement(saved.arrangement);
+            placedRecord = document.querySelectorAll('.puzzle-piece.correct').length;
+            gameEnded = saved.ended;
+            focusBack(btnMenuToggle, btnMenuToggle);
+            if (!gameEnded) {
+                if (saved.timerWasRunning && !isPaused) startTimer();
+                restartHelpTimer();
+                assistantSay('¡Sigamos jugando!');
+            }
+        } else {
+            startGame();
+            const firstPiece = boardElement.querySelector('.puzzle-piece[tabindex="0"]');
+            if (firstPiece) firstPiece.focus({ preventScroll: true });
+        }
+    }
+
+    if (btnPracticeSkip) btnPracticeSkip.addEventListener('click', () => finishPractice());
+    if (btnPracticeNext) btnPracticeNext.addEventListener('click', () => finishPractice());
+    // Escape = Saltar (salvo que lo use otra cosa: cerrar la imagen, deseleccionar una pieza…).
+    document.addEventListener('keydown', (e) => {
+        if (practice && e.key === 'Escape' && !e.defaultPrevented) {
+            e.preventDefault();
+            finishPractice();
+        }
+    });
+    window.addEventListener('scroll', () => positionPractice(), { passive: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => positionPractice());
+    if (btnInstructionsMenu) btnInstructionsMenu.addEventListener('click', () => startPractice({ resume: true }));
 
     function resetPieceStyle(piece) {
         piece.style.position = 'relative';
@@ -1138,7 +1493,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function restartHelpTimer() {
         clearTimeout(idleTimer);
-        if (gameEnded) return;
+        if (gameEnded || practice) return; // en la práctica guía su propio temporizador
         idleTimer = setTimeout(suggestHelp, HELP_SUGGESTION_MS);
     }
 
@@ -1191,7 +1546,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const piece = misplaced.includes(selectedPiece) ? selectedPiece : (misplaced[0] || pending[0]);
         if (!piece) return;
 
-        hintsUsed++;
+        if (!practice) hintsUsed++; // la práctica no afecta el puntaje
         const targetSlot = slots[parseInt(piece.dataset.correctIndex)];
         const onlyRotate = targetSlot === piece.parentElement;
         piece.classList.add('hint-piece');
@@ -1208,6 +1563,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 `fila ${Math.floor(targetSlot.dataset.index / config.size) + 1}, ` +
                 `columna ${(targetSlot.dataset.index % config.size) + 1}.`);
         }
+        practiceAfter('help');
     }
 
     if (btnHelp) btnHelp.addEventListener('click', showHelp);
@@ -1442,7 +1798,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnMenu) btnMenu.addEventListener('click', () => window.location.href = 'index.html');
     const btnOtherImage = document.getElementById('btn-other-image');
     if (btnOtherImage) btnOtherImage.addEventListener('click', () => window.location.href = 'seleccion.html');
-    if (btnReplay) btnReplay.addEventListener('click', () => location.reload());
+    if (btnReplay) btnReplay.addEventListener('click', () => window.location.href = REPLAY_URL);
 
     // --- Pantalla de felicitación ---
     // Tab no sale del diálogo. Escape la cierra y deja ver el tablero completo;

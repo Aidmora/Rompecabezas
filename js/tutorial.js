@@ -16,19 +16,107 @@
  *   if (tour.shouldShow()) tour.start();
  */
 (function () {
+    // Almacenamiento siempre protegido (js/almacen.js si está cargado; si no, try/catch propio).
     function storageGet(key) {
+        if (window.almacen) return window.almacen.get(key);
         try { return localStorage.getItem(key); } catch (err) { return null; }
     }
     function storageSet(key, value) {
+        if (window.almacen) { window.almacen.set(key, value); return; }
         try { localStorage.setItem(key, value); } catch (err) { /* sin almacenamiento: no se recuerda */ }
     }
+    function sessionGet(key) {
+        if (window.almacen) return window.almacen.session.get(key);
+        try { return sessionStorage.getItem(key); } catch (err) { return null; }
+    }
+    function sessionSet(key, value) {
+        if (window.almacen) { window.almacen.session.set(key, value); return; }
+        try { sessionStorage.setItem(key, value); } catch (err) { /* sin almacenamiento de sesión */ }
+    }
     const icon = (name, extra) => window.iconSVG ? window.iconSVG(name, extra) : '';
+
+    /**
+     * Regla de cuándo mostrar un tutorial (la comparten el recorrido del menú y la práctica del juego).
+     * Opciones: storageKey, queryParam, repeatOnStart, sessionKey, skipNow (ver createTutorial).
+     * markSeen() guarda que ya se vio (localStorage y, si hay sessionKey, sessionStorage).
+     */
+    window.createTutorialPolicy = function (options) {
+        function shouldShow() {
+            if (options.queryParam) {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get(options.queryParam) === '1') {
+                    // Se quita el parámetro: recargar la página no lo repite.
+                    params.delete(options.queryParam);
+                    const query = params.toString();
+                    history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+                    return true;
+                }
+            }
+            if (options.skipNow && options.skipNow()) return false;
+            // Ajuste activado: se repite. Con sessionKey, una vez por sesión; sin ella, siempre.
+            if (options.repeatOnStart && options.repeatOnStart()) {
+                return options.sessionKey ? sessionGet(options.sessionKey) !== '1' : true;
+            }
+            // Ajuste desactivado: solo la primera vez.
+            return storageGet(options.storageKey) !== '1';
+        }
+        function markSeen() {
+            storageSet(options.storageKey, '1');
+            if (options.sessionKey) sessionSet(options.sessionKey, '1');
+        }
+        return { shouldShow, markSeen };
+    };
+
+    /**
+     * Foco de luz sobre target y tarjeta donde haya más espacio: debajo, encima, al lado
+     * (angostándose hasta 220 px) o, si nada cabe, abajo. Lo usan el tutorial y la práctica.
+     */
+    window.placeTutorialCard = function (target, spotlight, card, { scroll = false } = {}) {
+        if (scroll) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+
+        const pad = 8;
+        const r = target.getBoundingClientRect();
+        Object.assign(spotlight.style, {
+            top: `${r.top - pad}px`, left: `${r.left - pad}px`,
+            width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`
+        });
+
+        const margin = 12;
+        const MIN_SIDE_CARD = 220;
+        card.style.width = '';
+        let cardW = card.offsetWidth;
+        let cardH = card.offsetHeight;
+        const spaceBelow = window.innerHeight - (r.bottom + pad);
+        const spaceAbove = r.top - pad;
+        const spaceRight = window.innerWidth - (r.right + pad);
+        const spaceLeft = r.left - pad;
+        const placeBeside = (space) => {
+            cardW = Math.min(cardW, space - margin * 2);
+            card.style.width = `${cardW}px`;
+            cardH = card.offsetHeight;
+            return r.top + r.height / 2 - cardH / 2;
+        };
+        let top, left = r.left + r.width / 2 - cardW / 2;
+        if (spaceBelow >= cardH + margin * 2) top = r.bottom + pad + margin;
+        else if (spaceAbove >= cardH + margin * 2) top = r.top - pad - margin - cardH;
+        else if (spaceRight >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceRight); left = r.right + pad + margin; }
+        else if (spaceLeft >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceLeft); left = r.left - pad - margin - cardW; }
+        else top = window.innerHeight - cardH - margin;
+        top = Math.min(Math.max(top, margin), window.innerHeight - cardH - margin);
+        left = Math.min(Math.max(left, margin), window.innerWidth - cardW - margin);
+        card.style.top = `${Math.max(margin, top)}px`;
+        card.style.left = `${Math.max(margin, left)}px`;
+    };
 
     /**
      * @param {object} options
      * @param {{target: string, text: string}[]} options.steps  id del elemento a resaltar y mensaje (≤ 12 palabras)
      * @param {string} options.storageKey      clave de localStorage que recuerda que ya se vio
      * @param {string} [options.queryParam]    parámetro de URL que fuerza a mostrarlo (?param=1)
+     * @param {() => boolean} [options.repeatOnStart] true si el ajuste "Mostrar el tutorial al iniciar"
+     *                                          está activado: entonces se repite (por sesión o siempre)
+     * @param {string} [options.sessionKey]    con repeatOnStart: se muestra una vez por sesión del navegador
+     * @param {() => boolean} [options.skipNow] true para no mostrarlo esta vez (por ejemplo, "Jugar de nuevo")
      * @param {string} options.inertSelector   elementos de fondo que quedan inertes mientras está abierto
      * @param {string} [options.lastLabel]     texto del botón del último paso (por defecto "¡Listo!")
      * @param {string} [options.lastIcon]      ícono del botón del último paso (por defecto "check")
@@ -106,19 +194,8 @@
             document.querySelectorAll(options.inertSelector).forEach(el => { el.inert = value; });
         }
 
-        function shouldShow() {
-            if (options.queryParam) {
-                const params = new URLSearchParams(window.location.search);
-                if (params.get(options.queryParam) === '1') {
-                    // Se quita el parámetro: recargar la página no lo repite.
-                    params.delete(options.queryParam);
-                    const query = params.toString();
-                    history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
-                    return true;
-                }
-            }
-            return storageGet(options.storageKey) !== '1';
-        }
+        const policy = window.createTutorialPolicy(options);
+        const shouldShow = policy.shouldShow;
 
         function start(context) {
             build();
@@ -158,41 +235,7 @@
         function position({ scroll = false } = {}) {
             if (!state) return;
             const target = document.getElementById(steps[state.index].target);
-            if (!target) return;
-            if (scroll) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
-
-            const pad = 8;
-            const r = target.getBoundingClientRect();
-            Object.assign(spotlight.style, {
-                top: `${r.top - pad}px`, left: `${r.left - pad}px`,
-                width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`
-            });
-
-            const margin = 12;
-            const MIN_SIDE_CARD = 220;
-            card.style.width = '';
-            let cardW = card.offsetWidth;
-            let cardH = card.offsetHeight;
-            const spaceBelow = window.innerHeight - (r.bottom + pad);
-            const spaceAbove = r.top - pad;
-            const spaceRight = window.innerWidth - (r.right + pad);
-            const spaceLeft = r.left - pad;
-            const placeBeside = (space) => {
-                cardW = Math.min(cardW, space - margin * 2);
-                card.style.width = `${cardW}px`;
-                cardH = card.offsetHeight;
-                return r.top + r.height / 2 - cardH / 2;
-            };
-            let top, left = r.left + r.width / 2 - cardW / 2;
-            if (spaceBelow >= cardH + margin * 2) top = r.bottom + pad + margin;
-            else if (spaceAbove >= cardH + margin * 2) top = r.top - pad - margin - cardH;
-            else if (spaceRight >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceRight); left = r.right + pad + margin; }
-            else if (spaceLeft >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceLeft); left = r.left - pad - margin - cardW; }
-            else top = window.innerHeight - cardH - margin;
-            top = Math.min(Math.max(top, margin), window.innerHeight - cardH - margin);
-            left = Math.min(Math.max(left, margin), window.innerWidth - cardW - margin);
-            card.style.top = `${Math.max(margin, top)}px`;
-            card.style.left = `${Math.max(margin, left)}px`;
+            if (target) window.placeTutorialCard(target, spotlight, card, { scroll });
         }
 
         function next() {
@@ -210,7 +253,7 @@
             if (!state) return;
             const { context } = state;
             state = null;
-            storageSet(options.storageKey, '1');
+            policy.markSeen();
             if (options.stopSpeaking) options.stopSpeaking();
             overlay.classList.add('hidden');
             overlay.setAttribute('aria-hidden', 'true');

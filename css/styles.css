@@ -2535,6 +2535,8 @@ nav a:focus-visible {
 .group-size       { --sec: var(--sec-blue);  --sec-dark: var(--sec-blue-dark);  --sec-soft: var(--sec-blue-soft); }
 .group-stimuli    { --sec: var(--sec-green); --sec-dark: var(--sec-green-dark); --sec-soft: var(--sec-green-soft); }
 .group-time       { --sec: var(--sec-amber); --sec-dark: var(--sec-amber-dark); --sec-soft: var(--sec-amber-soft); }
+/* "Mostrar el tutorial al iniciar": morado (texto blanco sobre #7C3AED: 5.7:1; #5B21B6 sobre #F3E8FF: 8.1:1) */
+.group-tutorial   { --sec: #7C3AED;          --sec-dark: #5B21B6;              --sec-soft: #F3E8FF; }
 
 .control-group legend {
   background: var(--sec);
@@ -2719,6 +2721,7 @@ button {
 .review-item:nth-child(2) { --sec: var(--sec-blue);  --sec-soft: var(--sec-blue-soft); }
 .review-item:nth-child(3) { --sec: var(--sec-green); --sec-soft: var(--sec-green-soft); }
 .review-item:nth-child(4) { --sec: var(--sec-amber); --sec-soft: var(--sec-amber-soft); }
+.review-item:nth-child(5) { --sec: #7C3AED;          --sec-soft: #F3E8FF; }
 .review-item:hover        { background: var(--sec-soft); }
 
 .review-item .review-icon {
@@ -3730,4 +3733,61 @@ h2 > .icon { margin-right: 8px; vertical-align: -0.2em; }
   --ico-alert-amber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B45309' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E");
   --ico-swap-purple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C3AED' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3 4 7l4 4'/%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='m16 21 4-4-4-4'/%3E%3Cpath d='M20 17H4'/%3E%3C/svg%3E");
   --ico-bulb-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E");
+}
+
+/* =========================================
+   37. TUTORIAL DE PRÁCTICA (HU-F01)
+   Partida guiada sobre el tablero real. El velo (sombra del foco de luz) es solo visual:
+   no bloquea toques. La tarjeta no es modal; juego.js deja inerte lo que no se usa en cada paso.
+   ========================================= */
+
+.practice-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;            /* sobre el tablero y sobre la ventana "Así debe quedar" (2000) */
+  pointer-events: none;     /* los toques llegan al tablero y a los botones reales */
+}
+.practice-layer.hidden,
+.practice-card.hidden,
+.practice-hand.hidden,
+.practice-cheer.hidden,
+#btn-practice-next.hidden { display: none; }
+
+.practice-card {
+  z-index: 2600;
+  pointer-events: auto;
+}
+
+/* Celebración breve: ícono + frase, en verde (#15803D sobre blanco: 5.0:1) */
+.practice-cheer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--sec-green);
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+/* Mano que muestra el gesto (ícono "pointer" de Lucide) */
+.practice-hand {
+  position: fixed;
+  z-index: 2650;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--sec-blue-dark);              /* #1E40AF sobre blanco: 8.7:1 */
+  box-shadow: 0 0 0 4px var(--sec-blue), 0 8px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform: translate(-30%, -15%);
+}
+.practice-hand-icon {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1.1;                       /* 1.1 × 44/24 = 2 px, como los demás íconos */
 }

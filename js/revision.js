@@ -49,29 +49,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadSavedAvatar() {
-        const savedAvatar = localStorage.getItem('savedAvatarSVG');
+        const savedAvatar = almacen.get('savedAvatarSVG');
         if (savedAvatar && mascotContainer) {
             mascotContainer.innerHTML = savedAvatar;
         }
     }
 
     function loadAndDisplayConfig() {
-        const savedConfig = localStorage.getItem('puzzleConfig');
-        let config = { difficulty: 'easy', size: '3', stimuli: 'visual', time: 'free' };
-
-        if (savedConfig) {
-            config = JSON.parse(savedConfig);
-        }
+        // Valores por defecto + lo guardado (si falta algo o el dato está dañado, se usa el defecto).
+        const defaults = { difficulty: 'easy', size: '3', stimuli: 'visual', time: 'free', tutorial: 'on' };
+        const config = { ...defaults, ...almacen.getJSON('puzzleConfig', {}) };
 
         const diffLabel = getLabel(config.difficulty, 'diff');
         const sizeLabel = `${config.size} x ${config.size}`;
         const stimuliLabel = getLabel(config.stimuli, 'stimuli');
         const timeLabel = getLabel(config.time, 'time');
+        const tutorialLabel = getLabel(config.tutorial, 'tutorial');
 
         if (summaryDifficulty) summaryDifficulty.textContent = diffLabel;
         if (summarySize) summarySize.textContent = sizeLabel;
         if (summaryStimuli) summaryStimuli.textContent = stimuliLabel;
         if (summaryTime) summaryTime.textContent = timeLabel;
+        const summaryTutorial = document.getElementById('summary-tutorial');
+        if (summaryTutorial) summaryTutorial.textContent = tutorialLabel;
 
         if (userTimeDisplay) userTimeDisplay.textContent = timeLabel;
         if (userLevelDisplay) userLevelDisplay.textContent = diffLabel;
@@ -81,7 +81,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const dict = {
             diff: { 'easy': 'Fácil', 'medium': 'Medio', 'hard': 'Difícil' },
             time: { 'free': 'Libre', '3min': '3 Min', '5min': '5 Min' },
-            stimuli: { 'visual': 'Solo Visual', 'sound': 'Solo Sonido', 'mixed': 'Visual y Sonido' }
+            stimuli: { 'visual': 'Solo Visual', 'sound': 'Solo Sonido', 'mixed': 'Visual y Sonido' },
+            tutorial: { 'on': 'Sí', 'off': 'No' }
         };
         return (dict[type] && dict[type][key]) ? dict[type][key] : key;
     }

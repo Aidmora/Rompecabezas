@@ -105,18 +105,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadSavedSettings() {
-        const savedData = localStorage.getItem('puzzleConfig');
+        const savedData = almacen.get('puzzleConfig');
         if (savedData) {
-            const config = JSON.parse(savedData);
+            const config = almacen.parse(savedData, {});
             if (config.difficulty) setRadioValue('difficulty', config.difficulty);
             if (config.size) setRadioValue('size', config.size);
             if (config.stimuli) setRadioValue('stimuli', config.stimuli);
             if (config.time) setRadioValue('time', config.time);
+            if (config.tutorial) setRadioValue('tutorial', config.tutorial);
         }
     }
 
     function loadSavedAvatar() {
-        const savedAvatar = localStorage.getItem('savedAvatarSVG');
+        const savedAvatar = almacen.get('savedAvatarSVG');
         const mascotContainer = document.getElementById('global-mascot-container');
         
         if (savedAvatar && mascotContainer) {
@@ -130,10 +131,12 @@ document.addEventListener('DOMContentLoaded', () => {
             difficulty: formData.get('difficulty'),
             size: formData.get('size'),
             stimuli: formData.get('stimuli'),
-            time: formData.get('time')
+            time: formData.get('time'),
+            // "Mostrar el tutorial al iniciar": 'on' (por defecto) u 'off'
+            tutorial: formData.get('tutorial') || 'on'
         };
 
-        localStorage.setItem('puzzleConfig', JSON.stringify(config));
+        almacen.set('puzzleConfig', JSON.stringify(config));
         
         btnSave.textContent = "¡Guardado!";
         setTimeout(() => {
