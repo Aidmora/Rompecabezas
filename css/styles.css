@@ -2033,7 +2033,8 @@ button:focus-visible,
   outline-offset: 4px;
   box-shadow: 0 0 0 8px rgba(29, 78, 216, 0.25), 0 8px 16px rgba(0, 0, 0, 0.2);
   transform: translateY(0);
-  background-color: rgba(255, 255, 255, 0.15);
+  /* Sin cambiar el fondo: antes lo volvía casi transparente y el texto blanco de los botones
+     de color ("Siguiente", "Seguir jugando"…) desaparecía mientras tenían el foco. */
 }
 
 a:focus-visible {
@@ -2059,7 +2060,6 @@ textarea:focus-visible {
   outline: 3px solid #2563EB;
   outline-offset: 2px;
   box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.2);
-  background-color: rgba(37, 99, 235, 0.1);
 }
 
 .image-card:focus-visible {
@@ -2082,7 +2082,6 @@ textarea:focus-visible {
   outline: 3px solid #2563EB;
   outline-offset: 2px;
   box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.2);
-  background-color: rgba(37, 99, 235, 0.1);
 }
 
 nav button:focus-visible,
