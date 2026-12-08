@@ -68,44 +68,130 @@
     };
 
     /**
-     * Foco de luz sobre target y tarjeta donde haya más espacio: debajo, encima, al lado
-     * (angostándose hasta 220 px) o, si nada cabe, abajo. Lo usan el tutorial y la práctica.
+     * Foco de luz y tarjeta (globo) del tutorial. Lo usan el recorrido del menú y la práctica.
+     *
+     * @param {Element|Element[]} targets  elemento(s) a resaltar: el foco de luz cubre su unión
+     * @param {Element} spotlight
+     * @param {Element} card
+     * @param {object} [o]
+     * @param {boolean} [o.scroll]  centrar el primer elemento en la pantalla
+     * @param {Element[]} [o.avoid] otros elementos que la tarjeta nunca debe tapar (pieza azul,
+     *                              lugar amarillo de "Ayúdame"…)
+     *
+     * La tarjeta nunca tapa lo resaltado ni lo de "avoid": se prueba debajo, encima, a la derecha
+     * y a la izquierda (al lado se angosta hasta 220 px), con un pico que apunta al elemento; luego
+     * lo mismo con la versión compacta (al lado, hasta 170 px). Si no hay ningún lado libre
+     * (celular de 360 px, tablero grande), se fija compacta arriba o abajo de la pantalla, del lado
+     * opuesto al elemento o del que menos tape (nunca las marcas si se puede evitar).
      */
-    window.placeTutorialCard = function (target, spotlight, card, { scroll = false } = {}) {
-        if (scroll) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+    window.placeTutorialCard = function (targets, spotlight, card, { scroll = false, avoid = [], retried = false } = {}) {
+        const visible = (el) => el && el.getClientRects().length > 0;
+        const list = (Array.isArray(targets) ? targets : [targets]).filter(visible);
+        if (!list.length) return;
+        if (scroll) list[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
 
-        const pad = 8;
-        const r = target.getBoundingClientRect();
+        const PAD = 8, MARGIN = 12, GAP = 16, MIN_SIDE = 220, MIN_SIDE_COMPACT = 170, ARROW_EDGE = 26;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const union = (rects) => rects.reduce((u, r) => ({
+            top: Math.min(u.top, r.top), left: Math.min(u.left, r.left),
+            right: Math.max(u.right, r.right), bottom: Math.max(u.bottom, r.bottom)
+        }), { top: Infinity, left: Infinity, right: -Infinity, bottom: -Infinity });
+        const grow = (r, n) => ({ top: r.top - n, left: r.left - n, right: r.right + n, bottom: r.bottom + n });
+
+        // Foco de luz sobre la unión de los elementos resaltados.
+        const spot = grow(union(list.map(el => el.getBoundingClientRect())), PAD);
         Object.assign(spotlight.style, {
-            top: `${r.top - pad}px`, left: `${r.left - pad}px`,
-            width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`
+            top: `${spot.top}px`, left: `${spot.left}px`,
+            width: `${spot.right - spot.left}px`, height: `${spot.bottom - spot.top}px`
         });
 
-        const margin = 12;
-        const MIN_SIDE_CARD = 220;
-        card.style.width = '';
-        let cardW = card.offsetWidth;
-        let cardH = card.offsetHeight;
-        const spaceBelow = window.innerHeight - (r.bottom + pad);
-        const spaceAbove = r.top - pad;
-        const spaceRight = window.innerWidth - (r.right + pad);
-        const spaceLeft = r.left - pad;
-        const placeBeside = (space) => {
-            cardW = Math.min(cardW, space - margin * 2);
-            card.style.width = `${cardW}px`;
-            cardH = card.offsetHeight;
-            return r.top + r.height / 2 - cardH / 2;
+        // Zonas protegidas: el foco de luz y las marcas (con un pequeño margen).
+        const marks = avoid.filter(visible).map(el => grow(el.getBoundingClientRect(), 6));
+        const protectedZones = [spot, ...marks];
+        const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const clamp = (v, min, max) => Math.min(Math.max(v, min), Math.max(min, max));
+        const cx = (spot.left + spot.right) / 2, cy = (spot.top + spot.bottom) / 2;
+
+        card.removeAttribute('data-side');
+        let naturalW = 0, minSide = MIN_SIDE;
+        const setCompact = (compact) => {
+            card.classList.toggle('tutorial-card--compact', compact);
+            card.style.width = '';
+            naturalW = card.offsetWidth;
+            minSide = compact ? MIN_SIDE_COMPACT : MIN_SIDE;
         };
-        let top, left = r.left + r.width / 2 - cardW / 2;
-        if (spaceBelow >= cardH + margin * 2) top = r.bottom + pad + margin;
-        else if (spaceAbove >= cardH + margin * 2) top = r.top - pad - margin - cardH;
-        else if (spaceRight >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceRight); left = r.right + pad + margin; }
-        else if (spaceLeft >= MIN_SIDE_CARD + margin * 2) { top = placeBeside(spaceLeft); left = r.left - pad - margin - cardW; }
-        else top = window.innerHeight - cardH - margin;
-        top = Math.min(Math.max(top, margin), window.innerHeight - cardH - margin);
-        left = Math.min(Math.max(left, margin), window.innerWidth - cardW - margin);
-        card.style.top = `${Math.max(margin, top)}px`;
-        card.style.left = `${Math.max(margin, left)}px`;
+
+        function tryPlace(side) {
+            let w = naturalW;
+            if (side === 'right' || side === 'left') {
+                const space = side === 'right' ? vw - spot.right - GAP - MARGIN : spot.left - GAP - MARGIN;
+                if (space < minSide) return null;
+                w = Math.min(naturalW, space);
+            }
+            card.style.width = `${w}px`;
+            const h = card.offsetHeight;
+            let left, top;
+            if (side === 'bottom') { top = spot.bottom + GAP; left = clamp(cx - w / 2, MARGIN, vw - w - MARGIN); }
+            if (side === 'top') { top = spot.top - GAP - h; left = clamp(cx - w / 2, MARGIN, vw - w - MARGIN); }
+            if (side === 'right') { left = spot.right + GAP; top = clamp(cy - h / 2, MARGIN, vh - h - MARGIN); }
+            if (side === 'left') { left = spot.left - GAP - w; top = clamp(cy - h / 2, MARGIN, vh - h - MARGIN); }
+            const rect = { left, top, right: left + w, bottom: top + h };
+            const inside = rect.top >= MARGIN && rect.bottom <= vh - MARGIN && rect.left >= MARGIN - 0.5 && rect.right <= vw - MARGIN + 0.5;
+            if (!inside || protectedZones.some(z => overlaps(rect, z))) return null;
+            return { side, left, top, w, h };
+        }
+
+        // 1.º tarjeta normal en un lado libre; 2.º versión compacta (más angosta) en un lado libre.
+        let placed = null;
+        for (const compact of [false, true]) {
+            setCompact(compact);
+            for (const side of ['bottom', 'top', 'right', 'left']) {
+                placed = tryPlace(side);
+                if (placed) break;
+            }
+            if (placed) break;
+        }
+
+        if (!placed) {
+            // 3.º sin lado libre: versión compacta fijada arriba o abajo de la pantalla, del lado
+            // opuesto al elemento, salvo que el otro lado tape menos (las marcas pesan mucho más).
+            const w = Math.min(naturalW, vw - MARGIN * 2);
+            card.style.width = `${w}px`;
+            const h = card.offsetHeight;
+            const left = (vw - w) / 2;
+            const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+            const cost = (p) => {
+                const r = { left: p.left, top: p.top, right: p.left + w, bottom: p.top + h };
+                return area(r, spot) + marks.reduce((s, z) => s + area(r, z) * 100, 0);
+            };
+            const atTop = { side: 'fixed-top', left, top: MARGIN, w, h };
+            const atBottom = { side: 'fixed-bottom', left, top: vh - h - MARGIN, w, h };
+            const opposite = cy > vh / 2 ? atTop : atBottom;
+            const other = opposite === atTop ? atBottom : atTop;
+            placed = cost(other) < cost(opposite) ? other : opposite;
+
+            // Aun así taparía algo y la página se puede desplazar (pantalla muy baja): se desplaza
+            // para dejar el elemento arriba y se vuelve a calcular una sola vez (la tarjeta va debajo).
+            if (cost(placed) > 0 && !retried) {
+                const before = window.scrollY;
+                window.scrollBy(0, spot.top - MARGIN);
+                if (window.scrollY !== before) {
+                    return window.placeTutorialCard(targets, spotlight, card, { avoid, retried: true });
+                }
+            }
+        }
+
+        card.style.width = `${placed.w}px`;
+        card.style.left = `${placed.left}px`;
+        card.style.top = `${placed.top}px`;
+        card.setAttribute('data-side', placed.side);
+        // Pico hacia el centro del elemento (en la versión fija no hay pico).
+        if (placed.side === 'bottom' || placed.side === 'top') {
+            card.style.setProperty('--arrow-x', `${clamp(cx - placed.left, ARROW_EDGE, placed.w - ARROW_EDGE)}px`);
+        } else if (placed.side === 'left' || placed.side === 'right') {
+            card.style.setProperty('--arrow-y', `${clamp(cy - placed.top, ARROW_EDGE, placed.h - ARROW_EDGE)}px`);
+        }
     };
 
     /**
@@ -170,6 +256,7 @@
             btnSkip.addEventListener('click', () => finish(true));
             overlay.addEventListener('keydown', onKeydown);
             window.addEventListener('resize', () => position());
+            window.addEventListener('orientationchange', () => setTimeout(() => position(), 200));
             window.addEventListener('scroll', () => position(), { passive: true });
             // La fuente web cambia el tamaño de los textos al cargar: se recoloca el resaltado.
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => position());

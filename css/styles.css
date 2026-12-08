@@ -3939,3 +3939,66 @@ html.avatar-pending [data-avatar] { visibility: hidden; }
 .btn-escuchar:hover { background: var(--sec-blue-soft); }
 /* En el juego la mascota está a escala 0.9: el botón se agranda para seguir midiendo ≥ 44 px en pantalla */
 .game-mascot .btn-escuchar { min-width: 49px; min-height: 49px; }
+
+/* =========================================
+   41. TARJETA DEL TUTORIAL QUE NUNCA TAPA LO RESALTADO
+   placeTutorialCard (js/tutorial.js) elige el lado libre y lo indica en data-side;
+   el pico apunta al centro del elemento (--arrow-x / --arrow-y). Sin lado libre,
+   la tarjeta se fija arriba o abajo de la pantalla en versión compacta (sin pico).
+   Capas: fondo y tablero < velo oscuro (2400) < tarjeta (2600) < mano (2650); lo resaltado
+   y las marcas azul/amarilla quedan dentro del foco de luz, sin velo encima.
+   ========================================= */
+
+.tutorial-card::before {
+  content: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 14px solid transparent;
+}
+/* Tarjeta debajo del elemento: pico arriba */
+.tutorial-card[data-side="bottom"]::before {
+  content: '';
+  top: -26px;
+  left: var(--arrow-x, 50%);
+  transform: translateX(-50%);
+  border-bottom-color: var(--sec-blue);
+  border-top-width: 0;
+}
+/* Tarjeta encima: pico abajo */
+.tutorial-card[data-side="top"]::before {
+  content: '';
+  bottom: -26px;
+  left: var(--arrow-x, 50%);
+  transform: translateX(-50%);
+  border-top-color: var(--sec-blue);
+  border-bottom-width: 0;
+}
+/* Tarjeta a la derecha: pico a la izquierda */
+.tutorial-card[data-side="right"]::before {
+  content: '';
+  left: -26px;
+  top: var(--arrow-y, 50%);
+  transform: translateY(-50%);
+  border-right-color: var(--sec-blue);
+  border-left-width: 0;
+}
+/* Tarjeta a la izquierda: pico a la derecha */
+.tutorial-card[data-side="left"]::before {
+  content: '';
+  right: -26px;
+  top: var(--arrow-y, 50%);
+  transform: translateY(-50%);
+  border-left-color: var(--sec-blue);
+  border-right-width: 0;
+}
+
+/* Versión compacta (fijada arriba o abajo cuando no hay lado libre) */
+.tutorial-card--compact { padding: 10px 14px; border-radius: 18px; }
+.tutorial-card--compact .tutorial-step { margin-bottom: 2px; font-size: 0.85rem; }
+.tutorial-card--compact .tutorial-text { margin-bottom: 8px; font-size: 1.1rem; }
+.tutorial-card--compact .practice-cheer { margin-bottom: 6px; font-size: 1.1rem; }
+.tutorial-card--compact .tutorial-actions { gap: 8px; }
+.tutorial-card--compact .tutorial-actions .dialog-btn { min-height: 44px; padding: 6px 16px; font-size: 1rem; }
+/* Compacta y celebrando: la instrucción ya se cumplió; queda solo la felicitación (menos alto) */
+.tutorial-card--compact:has(.practice-cheer:not(.hidden)) .tutorial-text { display: none; }

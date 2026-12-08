@@ -99,6 +99,11 @@ document.addEventListener('DOMContentLoaded', () => {
             setupBoardDimensions();
             positionPractice(); // el tablero cambió de tamaño
         });
+        // Al girar el dispositivo algunos navegadores miden tarde: se recalcula tras un instante.
+        window.addEventListener('orientationchange', () => setTimeout(() => {
+            setupBoardDimensions();
+            positionPractice();
+        }, 200));
     }
 
     // Arranque real de la partida: presenta el nivel y pone en marcha el tiempo.
@@ -624,6 +629,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const top = slotRect.bottom - areaRect.top - h / 2;
         btnRotate.style.left = `${clamp(left, areaRect.width - w)}px`;
         btnRotate.style.top = `${clamp(top, areaRect.height - h)}px`;
+        // En la práctica, la tarjeta se recoloca para no tapar el botón "Girar" recién aparecido.
+        if (typeof positionPractice === 'function') positionPractice();
     }
 
     if (btnRotate) {
@@ -1343,10 +1350,21 @@ document.addEventListener('DOMContentLoaded', () => {
         restartPracticeTimers();
     }
 
+    // Coloca el foco de luz y la tarjeta. La tarjeta nunca tapa lo resaltado ni las marcas
+    // "Esta pieza" (azul) y "Ponla aquí" (amarillo). Si "Ayúdame" ya marcó pieza y destino,
+    // el foco de luz abarca también el tablero: así las marcas quedan sobre el velo oscuro.
     function positionPractice({ scroll = false } = {}) {
         if (!practice || !window.placeTutorialCard) return;
         const target = PRACTICE_STEPS[practice.step].spot(practice.sub);
-        if (target && target.getClientRects().length) window.placeTutorialCard(target, practiceSpot, practiceCard, { scroll });
+        if (!target) return;
+        const marks = Array.from(document.querySelectorAll('.puzzle-piece.hint-piece, .drop-zone.hint-target'));
+        const targets = marks.length && !workspaceElement.contains(target) ? [target, workspaceElement] : [target];
+        // Lo que el niño debe tocar en este paso (pieza, lugar, Girar, Cerrar, Ayúdame…) tampoco se tapa.
+        const step = PRACTICE_STEPS[practice.step];
+        const gesture = step.gesture ? step.gesture(practice.sub) : null;
+        const toTouch = [gesture && gesture.from, gesture && gesture.to, btnRotate && !btnRotate.classList.contains('hidden') ? btnRotate : null]
+            .filter(el => el instanceof Element);
+        window.placeTutorialCard(targets, practiceSpot, practiceCard, { scroll, avoid: [...marks, ...toTouch] });
     }
 
     function clearPracticeTimers() {
@@ -1502,6 +1520,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const cheer = document.getElementById('practice-cheer');
         cheer.querySelector('.practice-cheer-text').textContent = phrase;
         cheer.classList.remove('hidden');
+        // La felicitación agranda la tarjeta y "Ayúdame" acaba de marcar pieza y destino:
+        // se recoloca para no tapar nada.
+        positionPractice();
         // Mover y girar ya sonaron con el acierto del juego; la ayuda suena aquí.
         if (type === 'help') playSound('success');
         // Se avanza cuando la voz termina de felicitar (o tras el tiempo de lectura si no hay voz),
