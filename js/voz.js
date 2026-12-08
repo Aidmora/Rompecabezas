@@ -7,8 +7,10 @@
  *    según el número de palabras. Como Chrome a veces no dispara onend, hay un tiempo de respaldo.
  *  - Cola: un mensaje nuevo espera a que termine el anterior, salvo { interrumpir: true }
  *    (respuesta a una acción nueva del niño). Al salir de la página (pagehide) todo se calla.
- *  - Siempre la misma voz en español (es-ES, si no es-MX, si no otra es-*), esperando a que el
- *    navegador cargue las voces (voiceschanged, con límite de tiempo).
+ *  - La mejor voz en español del navegador (ver voiceRank: Microsoft Natural, Google, Paulina/Mónica,
+ *    otras es-MX/es-US/es-ES), guardada para usar siempre la misma; sin voz en español no se habla.
+ *    Velocidad y tono según el avatar se definen arriba (RATE, AVATAR_PITCH). La consola muestra la
+ *    voz elegida ([Voz]).
  *  - Si el navegador bloquea la voz porque aún no hubo interacción, el mensaje se guarda y se dice
  *    en el primer toque, clic o tecla del usuario en esa página.
  *  - Cada globo lleva un botón "Escuchar" (altavoz + texto, ≥ 44 × 44 px) que repite su último mensaje.
@@ -20,9 +22,26 @@
  */
 (function () {
     const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
-    const RATE = 0.9;
     const VOICES_TIMEOUT_MS = 1500;
-    const PREFERRED_LANGS = ['es-ES', 'es-MX'];
+    const VOICE_KEY = 'rompecabezas.voz'; // nombre de la voz elegida (no es un dato personal)
+
+    // --- Ajustes de la voz: un solo lugar ---
+    // Velocidad algo más lenta que la normal, clara para niños (0.9–0.95).
+    const RATE = 0.92;
+    // Tono según el avatar elegido en Personalizar, con valores moderados (0.9–1.2).
+    const AVATAR_PITCH = {
+        'hero': 0.92,      // Héroe clásico: un poco más grave
+        'robot': 0.95,     // Robot: tranquilo y parejo
+        'pet': 1.15,       // Animal (perrito): un poco más alegre
+        'hero-alt': 1.05   // Explorador: animado
+    };
+    const DEFAULT_PITCH = 1.0;
+
+    function currentPitch() {
+        let id = null;
+        try { id = window.Avatar ? window.Avatar.getSaved().id : localStorage.getItem('savedAvatarId'); } catch (err) { /* sin almacenamiento */ }
+        return AVATAR_PITCH[id] || DEFAULT_PITCH;
+    }
 
     // --- Configuración guardada (estímulo) ---
     function audioEnabled() {
@@ -37,36 +56,111 @@
     const words = (text) => String(text).trim().split(/\s+/).filter(Boolean).length;
     // Tiempo para leer el globo sin voz (niños: ~400 ms por palabra, mínimo 1.2 s).
     const readingTime = (text) => Math.max(1200, 600 + words(text) * 400);
-    // Duración estimada de la voz, para el respaldo si onend no llega (Chrome).
-    const speechTimeout = (text) => 1200 + words(text) * 450 / RATE;
+    // Duración estimada de la voz, para el respaldo si onend no llega (Chrome). Holgada: las voces
+    // en línea tardan ~0.6 s en empezar y hablan más despacio que las locales.
+    const speechTimeout = (text) => 2000 + words(text) * 550 / RATE;
     const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    // --- Voces: esperar a que carguen y elegir siempre la misma ---
-    let voicePromise = null;
-    function chooseVoice(voices) {
-        const spanish = voices.filter(v => /^es([-_]|$)/i.test(v.lang));
-        const byLang = (lang) => spanish.filter(v => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase());
-        for (const lang of PREFERRED_LANGS) {
-            const list = byLang(lang);
-            // Primero las voces locales (responden sin demora de red), por nombre para que sea estable.
-            const sorted = list.sort((a, b) => (b.localService - a.localService) || a.name.localeCompare(b.name));
-            if (sorted.length) return sorted[0];
-        }
-        return spanish.sort((a, b) => (b.localService - a.localService) || a.name.localeCompare(b.name))[0] || null;
+    // --- Voces: la mejor en español, siempre la misma ---
+    // Orden de preferencia (menor = mejor). Solo voces que ofrece el propio navegador (Web Speech
+    // API): sin servicios propios ni claves de API. Las "Natural" de Edge y las de Google en Chrome
+    // las sintetiza el navegador en línea; si fallan (sin internet) se pasa a la siguiente.
+    const langOf = (v) => String(v.lang || '').replace('_', '-').toLowerCase();
+    const isSpanish = (v) => /^es(-|$)/.test(langOf(v));
+    function voiceRank(v) {
+        const name = String(v.name || '');
+        const lang = langOf(v);
+        const langOrder = { 'es-mx': 0, 'es-us': 1, 'es-es': 2 }[lang] ?? 3;
+        // 1. Microsoft "Natural" / "Online (Natural)" (Edge): primero es-MX, luego otros españoles.
+        if (/microsoft/i.test(name) && /natural/i.test(name)) return langOrder; // es-MX, es-US, es-ES, otras
+        // 2. Google español, luego Google español de Estados Unidos (Chrome).
+        if (/^google español$/i.test(name.trim())) return 10;
+        if (/google/i.test(name)) return 11;
+        // 3. Paulina, luego Mónica (Safari en Mac, iPad y iPhone).
+        if (/paulina/i.test(name)) return 20;
+        if (/m[oó]nica/i.test(name)) return 21;
+        // 4. Cualquier otra voz es-MX, es-US o es-ES; al final, otras variantes del español.
+        return 30 + langOrder;
     }
+    function rankVoices(voices, exclude = []) {
+        return voices
+            .filter(v => isSpanish(v) && !exclude.includes(v.name))
+            .sort((a, b) => (voiceRank(a) - voiceRank(b)) || (b.localService - a.localService) || a.name.localeCompare(b.name));
+    }
+
+    function storedVoiceName() {
+        try { return localStorage.getItem(VOICE_KEY); } catch (err) { return null; }
+    }
+    function storeVoiceName(name) {
+        try { if (name) localStorage.setItem(VOICE_KEY, name); else localStorage.removeItem(VOICE_KEY); } catch (err) { /* sin almacenamiento */ }
+    }
+
+    // Usa la voz guardada si sigue disponible y es tan buena como la mejor de ahora; si no, elige y guarda.
+    function chooseVoice(voices, exclude = []) {
+        const ranked = rankVoices(voices, exclude);
+        if (!ranked.length) return null;
+        const best = ranked[0];
+        const stored = ranked.find(v => v.name === storedVoiceName());
+        const voice = stored && voiceRank(stored) <= voiceRank(best) ? stored : best;
+        storeVoiceName(voice.name);
+        return voice;
+    }
+
+    function browserName() {
+        const ua = navigator.userAgent;
+        if (/Edg\//.test(ua)) return 'Edge';
+        if (/OPR\//.test(ua)) return 'Opera';
+        if (/Firefox\//.test(ua)) return 'Firefox';
+        if (/Chrome\//.test(ua)) return 'Chrome';
+        if (/Safari\//.test(ua)) return 'Safari';
+        return 'otro navegador';
+    }
+    // Para probar: la consola muestra qué voz se eligió en este navegador.
+    function logVoice(voice, voices, reason = '') {
+        const spanish = rankVoices(voices).map(v => `${v.name} (${v.lang}${v.localService ? ', local' : ', en línea'})`);
+        if (voice) {
+            console.info(`[Voz] ${browserName()}: voz elegida "${voice.name}" (${voice.lang}, ${voice.localService ? 'local' : 'en línea'})` +
+                ` · velocidad ${RATE} · tono ${currentPitch()}${reason ? ' · ' + reason : ''}`);
+        } else {
+            console.info(`[Voz] ${browserName()}: no hay voces en español; el asistente no habla, solo muestra el texto.`);
+        }
+        if (spanish.length) console.info('[Voz] Voces en español disponibles, de mejor a peor:\n  ' + spanish.join('\n  '));
+    }
+
+    let voicePromise = null;
+    let failedVoices = []; // voces que fallaron en esta página (p. ej. voz en línea sin internet)
     function getVoice() {
         if (!synth) return Promise.resolve(null);
         if (!voicePromise) {
             voicePromise = new Promise(resolve => {
-                const now = synth.getVoices();
-                if (now.length) { resolve(chooseVoice(now)); return; }
-                const done = () => { synth.removeEventListener('voiceschanged', onChange); resolve(chooseVoice(synth.getVoices())); };
+                let settled = false;
+                const done = () => {
+                    if (settled) return;
+                    settled = true;
+                    synth.removeEventListener('voiceschanged', onChange);
+                    const voices = synth.getVoices();
+                    const voice = chooseVoice(voices);
+                    logVoice(voice, voices);
+                    resolve(voice);
+                };
                 const onChange = () => { if (synth.getVoices().length) done(); };
+                if (synth.getVoices().length) { done(); return; }
                 synth.addEventListener('voiceschanged', onChange);
                 setTimeout(done, VOICES_TIMEOUT_MS);
             });
         }
         return voicePromise;
+    }
+    // Una voz falló (red, voz no disponible): se pasa a la siguiente de la lista para esta página.
+    function dropVoice(voice, error) {
+        if (!voice || failedVoices.includes(voice.name)) return;
+        failedVoices.push(voice.name);
+        const voices = synth.getVoices();
+        // Sin red fallan todas las voces en línea: se pasa directo a una voz local.
+        if (error === 'network') voices.filter(v => !v.localService).forEach(v => failedVoices.push(v.name));
+        const next = rankVoices(voices, failedVoices)[0] || null;
+        voicePromise = Promise.resolve(next);
+        logVoice(next, voices, `"${voice.name}" falló (${error}); se usa la siguiente`);
     }
     getVoice(); // empieza a cargar las voces apenas se abre la página
 
@@ -137,47 +231,62 @@
         if (item && !item.finished) { item.finished = true; item.resolve(); }
     }
 
+    // Siempre con voz española elegida: sin ella no se habla (el globo sigue mostrando el texto).
     function makeUtterance(text, voice) {
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = voice ? voice.lang : 'es-ES';
-        try { if (voice) utterance.voice = voice; } catch (err) { /* se usa el idioma */ }
+        utterance.lang = voice.lang;
+        try { utterance.voice = voice; } catch (err) { /* se usa el idioma de esa voz */ }
         utterance.rate = RATE;
+        utterance.pitch = currentPitch();
         return utterance;
     }
 
+    // Errores de la voz en sí (no del momento): conviene probar con la siguiente voz.
+    const VOICE_ERRORS = ['network', 'synthesis-unavailable', 'synthesis-failed', 'voice-unavailable', 'language-unavailable'];
+
+    // Una frase con una voz. Devuelve 'ok', 'blocked' (sin interacción todavía) o 'voice-error'.
+    function speakOnce(item, voice) {
+        return new Promise((resolve) => {
+            const utterance = makeUtterance(item.text, voice);
+            currentUtterance = utterance;
+            let settled = false;
+            const settle = (result) => { if (!settled) { settled = true; clearTimeout(backup); resolve(result); } };
+            const backup = setTimeout(() => settle('ok'), speechTimeout(item.text)); // onend a veces no llega
+            utterance.onend = () => settle('ok');
+            utterance.onerror = (event) => {
+                const error = event && event.error;
+                if (error === 'not-allowed') settle('blocked');
+                else if (VOICE_ERRORS.includes(error)) { dropVoice(voice, error); settle('voice-error'); }
+                else settle('ok'); // 'interrupted' / 'canceled': la cortó otro mensaje
+            };
+            synth.speak(utterance);
+        });
+    }
+
     // Dice un mensaje. Siempre se resuelve: al terminar la voz, por el respaldo de tiempo o,
-    // ante cualquier error, tras el tiempo de lectura (la cola nunca se queda trabada).
+    // ante cualquier problema, tras el tiempo de lectura (la cola nunca se queda trabada).
     async function speakNow(item) {
         const useVoice = synth && (item.force || audioEnabled());
         if (!useVoice) { await wait(readingTime(item.text)); return; }
         try {
-            const voice = await getVoice();
-            // Chrome descarta a veces una frase dicha justo después de cancel(): pequeña espera.
-            const sinceCancel = Date.now() - cancelledAt;
-            if (sinceCancel < 80) await wait(80 - sinceCancel);
-            if (item.finished) return;
-
-            await new Promise((resolve) => {
-                const utterance = makeUtterance(item.text, voice);
-                currentUtterance = utterance;
-                let settled = false;
-                const settle = () => { if (!settled) { settled = true; clearTimeout(backup); resolve(); } };
-                const backup = setTimeout(settle, speechTimeout(item.text)); // onend a veces no llega
-                utterance.onend = settle;
-                utterance.onerror = async (event) => {
-                    if (event && event.error === 'not-allowed') {
-                        // Sin interacción todavía: se guarda y se dice en el primer toque o tecla.
-                        pendingUnlock = item.text;
-                        clearTimeout(backup);
-                        await wait(readingTime(item.text));
-                    }
-                    settle();
-                };
-                synth.speak(utterance);
-            });
-        } catch (err) {
-            await wait(readingTime(item.text));
-        }
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const voice = await getVoice();
+                if (!voice) break; // sin voz en español: solo el texto del globo
+                // Chrome descarta a veces una frase dicha justo después de cancel(): pequeña espera.
+                const sinceCancel = Date.now() - cancelledAt;
+                if (sinceCancel < 80) await wait(80 - sinceCancel);
+                if (item.finished) return;
+                const result = await speakOnce(item, voice);
+                if (result === 'ok') return;
+                if (result === 'blocked') {
+                    // Sin interacción todavía: se guarda y se dice en el primer toque o tecla.
+                    pendingUnlock = item.text;
+                    break;
+                }
+                // 'voice-error': se reintenta una vez con la siguiente voz
+            }
+        } catch (err) { /* se deja el tiempo de lectura */ }
+        await wait(readingTime(item.text));
     }
 
     async function pump() {
@@ -249,6 +358,7 @@
         pendingUnlock = null;
         if (synth && audioEnabled()) {
             getVoice().then(voice => {
+                if (!voice) return;
                 try {
                     const u = makeUtterance(text, voice);
                     currentUtterance = currentUtterance || u;
@@ -275,6 +385,7 @@
     window.Voz = {
         decir, callar, mostrar: show, anunciar: announce,
         activa: audioEnabled, tiempoLectura: readingTime,
-        vozElegida: getVoice   // promesa con la voz española que se usa siempre
+        vozElegida: getVoice,  // promesa con la voz española que se usa siempre (o null)
+        tono: currentPitch, velocidad: RATE
     };
 })();
