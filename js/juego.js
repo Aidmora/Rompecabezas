@@ -22,11 +22,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let config = { size: 3, difficulty: 'easy', time: 'free', stimuli: 'visual' };
     // Imágenes de la galería (mismo orden que seleccion.html): las únicas que se pueden armar.
+    // Todas son cuadradas (1080 × 1080) para que el tablero, la miniatura y la referencia no se deformen.
+    // Si se agrega o quita una imagen, cambiar también seleccion.html y assets/images/CREDITOS.md.
     const GALLERY_IMAGES = [
         'assets/images/perro.jpg',
         'assets/images/gato.jpg',
         'assets/images/paisaje.jpg',
-        'assets/images/numeros.png',
+        'assets/images/numeros.jpg',
         'assets/images/colores.jpg',
         'assets/images/heroe.jpg'
     ];

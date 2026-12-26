@@ -64,7 +64,7 @@ body {
   /* Imagen de fondo con un velo blanco semitransparente encima para mantener el contraste del texto */
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)),
-    url('../assets/images/Fondo.png');
+    url('../assets/images/Fondo.jpg');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -76,7 +76,7 @@ body {
 body.page-asistente {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)),
-    url('../assets/images/FondoPersonaje.png');
+    url('../assets/images/FondoPersonaje.jpg');
 }
 
 /* =========================================
@@ -2496,7 +2496,7 @@ nav a:focus-visible {
     display: block;
     width: min(100%, 65vh, 480px);
     aspect-ratio: 1 / 1;
-    object-fit: fill;
+    object-fit: cover; /* nunca deformar la imagen de referencia */
     border-radius: 12px;
     margin: 0 auto 16px;
 }
@@ -2788,7 +2788,7 @@ button {
   background-color: var(--bg-color);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)),
-    url('../assets/images/Fondo.png');
+    url('../assets/images/Fondo.jpg');
   background-size: cover;
   background-position: center;
   backdrop-filter: none;
