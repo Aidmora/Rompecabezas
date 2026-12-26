@@ -8,9 +8,6 @@
     <link rel="stylesheet" href="css/styles.css">
     <!-- Avatar del asistente: se elige antes de pintar (evita ver primero otro) -->
     <script src="js/avatar.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
@@ -82,69 +79,71 @@
             <button class="image-card" data-img-url="assets/images/perro.jpg" aria-label="Imagen de un perrito"
                 aria-pressed="false">
                 <img src="assets/images/perro.jpg" alt="Perrito" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Perrito</div>
+                </span>
+                <span class="card-label">Perrito</span>
             </button>
 
             <button class="image-card" data-img-url="assets/images/gato.jpg" aria-label="Imagen de un gatito"
                 aria-pressed="false">
                 <img src="assets/images/gato.jpg" alt="Gatito" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Gatito</div>
+                </span>
+                <span class="card-label">Gatito</span>
             </button>
 
             <button class="image-card" data-img-url="assets/images/paisaje.jpg" aria-label="Imagen de un paisaje"
                 aria-pressed="false">
                 <img src="assets/images/paisaje.jpg" alt="Paisaje" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Paisaje</div>
+                </span>
+                <span class="card-label">Paisaje</span>
             </button>
 
             <button class="image-card" data-img-url="assets/images/numeros.png" aria-label="Imagen de números"
                 aria-pressed="false">
                 <img src="assets/images/numeros.png" alt="Números" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Números</div>
+                </span>
+                <span class="card-label">Números</span>
             </button>
 
             <button class="image-card" data-img-url="assets/images/colores.jpg" aria-label="Imagen de colores"
                 aria-pressed="false">
                 <img src="assets/images/colores.jpg" alt="Colores" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Colores</div>
+                </span>
+                <span class="card-label">Colores</span>
             </button>
 
             <button class="image-card" data-img-url="assets/images/heroe.jpg" aria-label="Imagen de un héroe"
                 aria-pressed="false">
                 <img src="assets/images/heroe.jpg" alt="Héroe" loading="lazy">
-                <div class="selection-overlay" aria-hidden="true">
+                <span class="selection-overlay" aria-hidden="true">
                     <svg class="check-icon icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
-                </div>
-                <div class="card-label">Héroe</div>
+                </span>
+                <span class="card-label">Héroe</span>
             </button>
         </section>
 
         <div class="actions-container">
-            <button class="btn btn-large btn-return" id="btn-back" aria-label="Regresar">Regresar</button>
-            <button id="btn-continue" class="btn btn-large btn-primary" disabled aria-disabled="true"
+            <button type="button" class="btn btn-large btn-return" id="btn-back">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Regresar
+            </button>
+            <button type="button" id="btn-continue" class="btn btn-large btn-primary" disabled aria-disabled="true"
                 aria-label="Continuar al juego">
-                Continuar
+                Continuar <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </button>
         </div>
 
     </main>
 
-    <aside class="mascot-section" role="complementary" aria-label="Asistente virtual del juego">
+    <aside class="mascot-section" aria-label="Asistente virtual del juego">
         <div class="speech-bubble" id="mascot-text" data-voz-inicio>
             ¡Elige la imagen que más te guste para jugar!
         </div>

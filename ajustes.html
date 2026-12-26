@@ -8,9 +8,6 @@
     <link rel="stylesheet" href="css/styles.css">
     <!-- Avatar del asistente: se elige antes de pintar (evita ver primero otro) -->
     <script src="js/avatar.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
@@ -82,7 +79,7 @@
                         <legend id="legend-difficulty">Dificultad</legend>
                         <p id="help-difficulty" class="form-help">Selecciona el nivel de dificultad del
                             rompecabezas.</p>
-                        <div class="radio-options" role="radiogroup" aria-labelledby="legend-difficulty">
+                        <div class="radio-options">
                             <label class="custom-radio" for="diff-easy">
                                 <input type="radio" id="diff-easy" name="difficulty" value="easy" checked>
                                 <span class="radio-btn">Fácil</span>
@@ -102,7 +99,7 @@
                         <legend id="legend-size">Tamaño del tablero</legend>
                         <p id="help-size" class="form-help">Elige el tamaño de la cuadrícula del
                             rompecabezas.</p>
-                        <div class="radio-options" role="radiogroup" aria-labelledby="legend-size">
+                        <div class="radio-options">
                             <label class="custom-radio" for="size-3">
                                 <input type="radio" id="size-3" name="size" value="3" checked>
                                 <span class="radio-btn">3x3</span>
@@ -122,7 +119,7 @@
                         <legend id="legend-stimuli">Retroalimentación</legend>
                         <p id="help-stimuli" class="form-help">Tipo de retroalimentación durante el juego.
                         </p>
-                        <div class="radio-options" role="radiogroup" aria-labelledby="legend-stimuli">
+                        <div class="radio-options">
                             <label class="custom-radio" for="stimuli-visual">
                                 <input type="radio" id="stimuli-visual" name="stimuli" value="visual" checked>
                                 <span class="radio-btn">Visual</span>
@@ -142,7 +139,7 @@
                         <legend id="legend-time">Límite de tiempo</legend>
                         <p id="help-time" class="form-help">Tiempo máximo para completar el rompecabezas.
                         </p>
-                        <div class="radio-options" role="radiogroup" aria-labelledby="legend-time">
+                        <div class="radio-options">
                             <label class="custom-radio" for="time-3min">
                                 <input type="radio" id="time-3min" name="time" value="3min">
                                 <span class="radio-btn">3 Min</span>
@@ -163,7 +160,7 @@
                     <fieldset class="control-group group-tutorial">
                         <legend id="legend-tutorial">Mostrar el tutorial al iniciar</legend>
                         <p id="help-tutorial" class="form-help">Explica los botones del menú y del juego.</p>
-                        <div class="radio-options" role="radiogroup" aria-labelledby="legend-tutorial">
+                        <div class="radio-options">
                             <label class="custom-radio" for="tutorial-on">
                                 <input type="radio" id="tutorial-on" name="tutorial" value="on" checked>
                                 <span class="radio-btn">Sí</span>
@@ -176,9 +173,10 @@
                     </fieldset>
                 </form>
 
+                <!-- Vista previa solo visual: el lector de pantalla ya tiene las opciones del formulario -->
                 <div class="settings-preview-panel">
                     <h2 id="titulo-preview">Vista Previa</h2>
-                    <div class="preview-card" aria-labelledby="titulo-preview">
+                    <div class="preview-card">
                         <div class="preview-grid" id="preview-grid-container" style="--grid-size: 3;"
                             aria-hidden="true"></div>
                         <div class="preview-badges" aria-hidden="true">
@@ -190,19 +188,27 @@
 
                 <div class="settings-actions">
                     <button type="button" class="btn-small btn-back-settings" id="btn-back"
-                        aria-label="Regresar al menú principal">Regresar</button>
+                        aria-label="Regresar al menú principal">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Regresar
+                    </button>
                     <button type="button" class="btn-small btn-default" id="btn-default"
-                        aria-label="Restablecer configuración predeterminada">Restablecer</button>
+                        aria-label="Restablecer configuración predeterminada">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rotate-ccw"></use></svg> Restablecer
+                    </button>
                     <button type="button" class="btn-small btn-assist" id="btn-assist"
-                        aria-label="Personalizar Asistente">Personalizar Asistente</button>
+                        aria-label="Personalizar Asistente">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user-round"></use></svg> Personalizar Asistente
+                    </button>
                     <button type="button" class="btn-large btn-save" id="btn-save"
-                        aria-label="Guardar y continuar">Continuar</button>
+                        aria-label="Guardar y continuar">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg> <span class="btn-text">Continuar</span>
+                    </button>
                 </div>
             </div>
         </section>
     </main>
 
-    <aside class="mascot-section" role="complementary" aria-label="Asistente virtual del juego">
+    <aside class="mascot-section" aria-label="Asistente virtual del juego">
         <div class="speech-bubble" id="mascot-text" data-voz-inicio>
             Configura tu desafío. Recuerda: ¡tú controlas la dificultad!
         </div>

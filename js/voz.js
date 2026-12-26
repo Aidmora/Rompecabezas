@@ -9,8 +9,8 @@
  *    (respuesta a una acción nueva del niño). Al salir de la página (pagehide) todo se calla.
  *  - La mejor voz en español del navegador (ver voiceRank: Microsoft Natural, Google, Paulina/Mónica,
  *    otras es-MX/es-US/es-ES), guardada para usar siempre la misma; sin voz en español no se habla.
- *    Velocidad y tono según el avatar se definen arriba (RATE, AVATAR_PITCH). La consola muestra la
- *    voz elegida ([Voz]).
+ *    Velocidad y tono según el avatar se definen arriba (RATE, AVATAR_PITCH). No escribe en la
+ *    consola; para ver la voz elegida: await Voz.vozElegida().
  *  - Si el navegador bloquea la voz porque aún no hubo interacción, el mensaje se guarda y se dice
  *    en el primer toque, clic o tecla del usuario en esa página.
  *  - Cada globo lleva un botón "Escuchar" (altavoz + texto, ≥ 44 × 44 px) que repite su último mensaje.
@@ -106,27 +106,7 @@
         return voice;
     }
 
-    function browserName() {
-        const ua = navigator.userAgent;
-        if (/Edg\//.test(ua)) return 'Edge';
-        if (/OPR\//.test(ua)) return 'Opera';
-        if (/Firefox\//.test(ua)) return 'Firefox';
-        if (/Chrome\//.test(ua)) return 'Chrome';
-        if (/Safari\//.test(ua)) return 'Safari';
-        return 'otro navegador';
-    }
-    // Para probar: la consola muestra qué voz se eligió en este navegador.
-    function logVoice(voice, voices, reason = '') {
-        const spanish = rankVoices(voices).map(v => `${v.name} (${v.lang}${v.localService ? ', local' : ', en línea'})`);
-        if (voice) {
-            console.info(`[Voz] ${browserName()}: voz elegida "${voice.name}" (${voice.lang}, ${voice.localService ? 'local' : 'en línea'})` +
-                ` · velocidad ${RATE} · tono ${currentPitch()}${reason ? ' · ' + reason : ''}`);
-        } else {
-            console.info(`[Voz] ${browserName()}: no hay voces en español; el asistente no habla, solo muestra el texto.`);
-        }
-        if (spanish.length) console.info('[Voz] Voces en español disponibles, de mejor a peor:\n  ' + spanish.join('\n  '));
-    }
-
+    // Para saber qué voz se usa en un navegador: await Voz.vozElegida() en la consola.
     let voicePromise = null;
     let failedVoices = []; // voces que fallaron en esta página (p. ej. voz en línea sin internet)
     function getVoice() {
@@ -139,9 +119,7 @@
                     settled = true;
                     synth.removeEventListener('voiceschanged', onChange);
                     const voices = synth.getVoices();
-                    const voice = chooseVoice(voices);
-                    logVoice(voice, voices);
-                    resolve(voice);
+                    resolve(chooseVoice(voices));
                 };
                 const onChange = () => { if (synth.getVoices().length) done(); };
                 if (synth.getVoices().length) { done(); return; }
@@ -160,7 +138,6 @@
         if (error === 'network') voices.filter(v => !v.localService).forEach(v => failedVoices.push(v.name));
         const next = rankVoices(voices, failedVoices)[0] || null;
         voicePromise = Promise.resolve(next);
-        logVoice(next, voices, `"${voice.name}" falló (${error}); se usa la siguiente`);
     }
     getVoice(); // empieza a cargar las voces apenas se abre la página
 

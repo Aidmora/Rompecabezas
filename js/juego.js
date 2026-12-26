@@ -21,6 +21,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnMenu = document.getElementById('btn-menu');
 
     let config = { size: 3, difficulty: 'easy', time: 'free', stimuli: 'visual' };
+    // Imágenes de la galería (mismo orden que seleccion.html): las únicas que se pueden armar.
+    const GALLERY_IMAGES = [
+        'assets/images/perro.jpg',
+        'assets/images/gato.jpg',
+        'assets/images/paisaje.jpg',
+        'assets/images/numeros.png',
+        'assets/images/colores.jpg',
+        'assets/images/heroe.jpg'
+    ];
     let imageSrc = '';
     let moves = 0;
     // Cronómetro: tiempo acumulado que solo avanza mientras el juego está en marcha.
@@ -70,7 +79,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (savedConfig) config = { ...config, ...JSON.parse(savedConfig) };
         } catch (err) { /* configuración dañada: se juega con la de por defecto */ }
 
-        imageSrc = storageGet('selectedPuzzleImage') || 'assets/images/perro.jpg';
+        // Solo se usa una imagen de la galería: el valor guardado va dentro de url('…'),
+        // así que nunca se usa tal cual. Si falta o no está en la lista, la primera.
+        const savedImage = storageGet('selectedPuzzleImage');
+        imageSrc = GALLERY_IMAGES.includes(savedImage) ? savedImage : GALLERY_IMAGES[0];
 
         const params = new URLSearchParams(window.location.search);
         if (params.get('repetir') === '1') {

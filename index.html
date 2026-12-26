@@ -8,9 +8,6 @@
     <link rel="stylesheet" href="css/styles.css">
     <!-- Avatar del asistente: se elige antes de pintar (evita ver primero otro) -->
     <script src="js/avatar.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
@@ -77,21 +74,26 @@
         <section class="screen-section active" aria-labelledby="titulo-menu">
             <h2 id="titulo-menu" class="sr-only">Menú principal del juego</h2>
             <nav class="main-menu" aria-label="Menú principal del juego">
-                <button class="btn btn-play" id="btn-play" aria-label="Jugar: Comienza el rompecabezas">
+                <button type="button" class="btn btn-play" id="btn-play" aria-label="Jugar: Comienza el rompecabezas">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
                     <span>Jugar</span>
                 </button>
 
-                <button class="btn btn-settings" id="btn-settings"
+                <button type="button" class="btn btn-settings" id="btn-settings"
                     aria-label="Ajustes: Configura dificultad, tamaño y tiempo">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
                     <span>Ajustes</span>
                 </button>
 
-                <button class="btn btn-instructions" id="btn-instructions"
+                <button type="button" class="btn btn-instructions" id="btn-instructions"
                     aria-label="Instrucciones: Aprende cómo jugar">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
                     <span>Instrucciones</span>
                 </button>
 
-                <button class="btn btn-exit" id="btn-exit" aria-label="Salir: Cierra la aplicación">
+                <button type="button" class="btn btn-exit" id="btn-exit" aria-label="Salir: Termina de jugar"
+                    aria-haspopup="dialog">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-log-out"></use></svg>
                     <span>Salir</span>
                 </button>
             </nav>
@@ -103,14 +105,34 @@
             aria-describedby="exit-description" tabindex="-1">
             <h2 id="exit-title">¿Quieres salir?</h2>
             <p id="exit-description">¿Seguro que quieres salir, héroe?</p>
+            <!-- Igual que en el juego: "Seguir jugando" va primero, destacado y con el foco;
+                 Escape hace lo mismo. "Salir" queda como opción secundaria. -->
             <div class="modal-actions">
-                <button id="btn-exit-confirm" class="dialog-btn dialog-btn-red" type="button">Salir</button>
-                <button id="btn-exit-cancel" class="dialog-btn dialog-btn-blue" type="button">Cancelar</button>
+                <button id="btn-exit-cancel" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> Seguir jugando
+                </button>
+                <button id="btn-exit-confirm" class="dialog-btn dialog-btn-secondary" type="button">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-log-out"></use></svg> Salir
+                </button>
             </div>
         </div>
     </div>
 
-    <aside class="mascot-section" role="complementary" aria-label="Asistente virtual del juego">
+    <!-- Pantalla de despedida: home.js la pone en lugar del encabezado y el menú al confirmar "Salir".
+         Al ser <template>, no se muestra ni cuenta para el lector de pantalla hasta entonces. -->
+    <template id="farewell-template">
+        <!-- Sin id aquí: home.js le da id="contenido-principal" al quitar el menú (nunca hay dos) -->
+        <main class="game-container farewell-screen" tabindex="-1">
+            <div class="farewell-card">
+                <h1 id="farewell-title" class="settings-title farewell-title" tabindex="-1">¡Hasta pronto!</h1>
+                <button id="btn-farewell-menu" class="dialog-btn dialog-btn-blue dialog-btn-main" type="button">
+                    <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-house"></use></svg> Volver al menú
+                </button>
+            </div>
+        </main>
+    </template>
+
+    <aside class="mascot-section" aria-label="Asistente virtual del juego">
         <!-- Burbuja solo visual: lo que dice el asistente se anuncia por #screen-reader-announcer -->
         <div class="speech-bubble" id="mascot-text">
             ¡Hola, héroe! Elige qué quieres hacer.

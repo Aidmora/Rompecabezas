@@ -8,9 +8,6 @@
     <link rel="stylesheet" href="css/styles.css">
     <!-- Avatar del asistente: se elige antes de pintar (evita ver primero otro) -->
     <script src="js/avatar.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body class="page-juego">
@@ -63,7 +60,7 @@
         </defs>
     </svg>
 
-    <header class="game-header-bar" role="banner">
+    <header class="game-header-bar">
         <h1 class="sr-only">Tablero del Rompecabezas</h1>
 
         <button id="btn-menu-toggle" class="btn-icon-menu" type="button" aria-haspopup="dialog" aria-expanded="false">
@@ -138,7 +135,7 @@
             <!-- Solo dos acciones bajo el tablero (más el Menú arriba): HU-NF06 -->
             <div class="game-controls-bottom">
                 <button id="btn-reference" class="btn-reference" type="button" aria-haspopup="dialog">
-                    <img id="reference-thumb" src="" alt="">
+                    <img id="reference-thumb" alt="">
                     <span>¿Cómo debe quedar?</span>
                 </button>
                 <button id="btn-help" class="btn-help" type="button">
@@ -152,7 +149,7 @@
         </section>
     </main>
 
-    <aside class="mascot-section game-mascot" role="complementary" aria-label="Asistente virtual del juego">
+    <aside class="mascot-section game-mascot" aria-label="Asistente virtual del juego">
         <!-- Burbuja solo visual: lo que dice el asistente se anuncia por #screen-reader-announcer -->
         <div class="speech-bubble" id="mascot-text">
             ¡Prepárate para el desafío!
@@ -169,7 +166,7 @@
         <div id="reference-dialog" class="reference-dialog" role="dialog" aria-modal="true"
             aria-labelledby="reference-title" tabindex="-1">
             <h2 id="reference-title">Así debe quedar</h2>
-            <img id="reference-full" src="" alt="Imagen de referencia del rompecabezas completo">
+            <img id="reference-full" alt="Imagen de referencia del rompecabezas completo">
             <button id="btn-reference-close" class="btn btn-large btn-save" type="button">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg> Cerrar
             </button>
@@ -261,6 +258,10 @@
                     <span class="pill-label">Tiempo Completado</span>
                     <strong id="final-time" class="pill-value">00:00</strong>
                 </li>
+                <li class="victory-pill pill-amber">
+                    <span class="pill-label">Movimientos</span>
+                    <strong id="final-moves" class="pill-value">0</strong>
+                </li>
                 <li class="victory-pill pill-green">
                     <span class="pill-label">Puntos Obtenidos</span>
                     <strong id="final-score" class="pill-value">0</strong>
@@ -273,13 +274,13 @@
 
             <div class="victory-actions">
                 <button id="btn-replay" class="victory-btn vbtn-green" type="button">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Jugar de Nuevo
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Jugar de nuevo
                 </button>
                 <button id="btn-other-image" class="victory-btn vbtn-blue" type="button">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"></use></svg> Seleccionar Rompecabezas
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"></use></svg> Otra imagen
                 </button>
                 <button id="btn-menu" class="victory-btn vbtn-red" type="button">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Regresar
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-house"></use></svg> Menú
                 </button>
             </div>
 
@@ -316,7 +317,7 @@
         </div>
     </section>
 
-    <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
+    <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <script src="js/almacen.js"></script>
     <script src="js/iconos.js"></script>

@@ -8,9 +8,6 @@
     <link rel="stylesheet" href="css/styles.css">
     <!-- Avatar del asistente: se elige antes de pintar (evita ver primero otro) -->
     <script src="js/avatar.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
@@ -79,13 +76,13 @@
                     <p>Revisa los detalles antes de comenzar</p>
                 </div>
 
+                <!-- Cada grupo lee su etiqueta visible y su valor (sin aria-labelledby en los span) -->
                 <div class="review-card" role="group" aria-label="Configuración del juego">
                     <div class="review-item" role="group" aria-label="Dificultad del juego">
                         <div class="review-icon" aria-hidden="true"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-puzzle"></use></svg></div>
                         <div class="review-content">
                             <span class="review-label" id="label-difficulty">Dificultad</span>
-                            <span class="review-value" id="summary-difficulty"
-                                aria-labelledby="label-difficulty">Cargando...</span>
+                            <span class="review-value" id="summary-difficulty">Cargando...</span>
                         </div>
                     </div>
 
@@ -93,7 +90,7 @@
                         <div class="review-icon" aria-hidden="true"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-grid-3x3"></use></svg></div>
                         <div class="review-content">
                             <span class="review-label" id="label-size">Tamaño</span>
-                            <span class="review-value" id="summary-size" aria-labelledby="label-size">Cargando...</span>
+                            <span class="review-value" id="summary-size">Cargando...</span>
                         </div>
                     </div>
 
@@ -101,8 +98,7 @@
                         <div class="review-icon" aria-hidden="true"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-eye"></use></svg></div>
                         <div class="review-content">
                             <span class="review-label" id="label-stimuli">Estímulos</span>
-                            <span class="review-value" id="summary-stimuli"
-                                aria-labelledby="label-stimuli">Cargando...</span>
+                            <span class="review-value" id="summary-stimuli">Cargando...</span>
                         </div>
                     </div>
 
@@ -110,7 +106,7 @@
                         <div class="review-icon" aria-hidden="true"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></div>
                         <div class="review-content">
                             <span class="review-label" id="label-time">Tiempo</span>
-                            <span class="review-value" id="summary-time" aria-labelledby="label-time">Cargando...</span>
+                            <span class="review-value" id="summary-time">Cargando...</span>
                         </div>
                     </div>
 
@@ -118,22 +114,26 @@
                         <div class="review-icon" aria-hidden="true"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg></div>
                         <div class="review-content">
                             <span class="review-label" id="label-tutorial">Tutorial al iniciar</span>
-                            <span class="review-value" id="summary-tutorial" aria-labelledby="label-tutorial">Cargando...</span>
+                            <span class="review-value" id="summary-tutorial">Cargando...</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="settings-actions">
                     <button type="button" class="btn-large btn-cancel" id="btn-back"
-                        aria-label="Regresar al menú principal">Regresar</button>
+                        aria-label="Regresar al menú principal">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-left"></use></svg> Regresar
+                    </button>
                     <button type="button" class="btn-large btn-save" id="btn-start"
-                        aria-label="Comenzar a jugar">¡Comenzar!</button>
+                        aria-label="Comenzar a jugar">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> ¡Comenzar!
+                    </button>
                 </div>
             </div>
         </section>
     </main>
 
-    <aside class="mascot-section" role="complementary" aria-label="Asistente virtual del juego">
+    <aside class="mascot-section" aria-label="Asistente virtual del juego">
         <div class="speech-bubble" id="mascot-text" data-voz-inicio>
             ¡Todo listo, héroe! ¿Empezamos la aventura?
         </div>

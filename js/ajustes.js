@@ -128,7 +128,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         almacen.set('puzzleConfig', JSON.stringify(config));
         
-        btnSave.textContent = "¡Guardado!";
+        // Solo cambia el texto: el ícono del botón se conserva.
+        const saveLabel = btnSave.querySelector('.btn-text') || btnSave;
+        saveLabel.textContent = '¡Guardado!';
         setTimeout(() => {
             window.location.href = 'index.html';
         }, 500);

@@ -1,3 +1,10 @@
+// Destino del botón "Volver al menú" de la pantalla de despedida. Al integrar el módulo en la
+// plataforma de juegos serios, cambiar por la ruta (relativa) del menú de la plataforma.
+const URL_SALIDA = 'index.html';
+
+// Mensaje del asistente al despedirse (12 palabras o menos, tono positivo: HU-F11, HU-NF07).
+const FAREWELL_MESSAGE = '¡Gracias por jugar, héroe! Vuelve pronto a armar rompecabezas.';
+
 document.addEventListener('DOMContentLoaded', () => {
 
     loadUserPreferences();
@@ -107,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setPageInert(true);
         exitOverlay.classList.remove('hidden');
         exitOverlay.setAttribute('aria-hidden', 'false');
-        btnExitCancel.focus(); // el foco empieza en la opción segura
+        btnExitCancel.focus(); // el foco empieza en "Seguir jugando", la opción segura
     }
 
     function closeExitDialog() {
@@ -121,22 +128,45 @@ document.addEventListener('DOMContentLoaded', () => {
     if (exitOverlay && btnExitConfirm && btnExitCancel) {
         btnExitCancel.addEventListener('click', closeExitDialog);
         exitOverlay.addEventListener('click', (e) => { if (e.target === exitOverlay) closeExitDialog(); });
-        // Escape cancela y Tab no sale del diálogo.
+        // Escape equivale a "Seguir jugando" y Tab no sale del diálogo.
         exitOverlay.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                e.preventDefault();
                 closeExitDialog();
             } else if (e.key === 'Tab') {
-                const first = btnExitConfirm, last = btnExitCancel;
+                const first = btnExitCancel, last = btnExitConfirm; // orden visual del diálogo
                 if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
                 else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
                 else if (document.activeElement !== first && document.activeElement !== last) { e.preventDefault(); first.focus(); }
             }
         });
-        btnExitConfirm.addEventListener('click', () => {
-            window.close();
-            document.body.innerHTML = "<h1 style='color:white; text-align:center; margin-top:20%'>¡Hasta la próxima aventura!</h1>";
-            document.body.style.backgroundColor = "#333";
-        });
+        btnExitConfirm.addEventListener('click', showFarewell);
+    }
+
+    // --- Pantalla de despedida (sin window.close(): en una pestaña normal no hace nada) ---
+    // El encabezado y el menú se cambian por un <main> con "¡Hasta pronto!" y "Volver al menú".
+    // El asistente sigue en su lugar (HU-NF08) y se despide en texto y, según el estímulo, en voz.
+    function showFarewell() {
+        const template = document.getElementById('farewell-template');
+        if (!template) { window.location.href = URL_SALIDA; return; }
+
+        exitOverlay.classList.add('hidden');
+        exitOverlay.setAttribute('aria-hidden', 'true');
+        setPageInert(false);
+
+        // Fuera el menú (y su encabezado): nunca quedan dos <main> ni dos <h1>.
+        document.querySelectorAll('body > header, body > main, body > .user-info-panel').forEach(el => el.remove());
+        const farewell = template.content.firstElementChild.cloneNode(true);
+        farewell.id = 'contenido-principal'; // destino del enlace "Saltar al contenido principal"
+        template.replaceWith(farewell);
+
+        const btnBackToMenu = farewell.querySelector('#btn-farewell-menu');
+        if (btnBackToMenu) btnBackToMenu.addEventListener('click', () => { window.location.href = URL_SALIDA; });
+
+        // Foco en el título; la única región aria-live anuncia la despedida una vez.
+        const title = farewell.querySelector('#farewell-title');
+        if (title) title.focus();
+        Voz.decir(FAREWELL_MESSAGE, { interrumpir: true, sr: `¡Hasta pronto! ${FAREWELL_MESSAGE}` });
     }
 
     function setupArrowNavigation(buttons) {

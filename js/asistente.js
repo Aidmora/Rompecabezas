@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!event.persisted || !window.Avatar) return;
         choice = window.Avatar.getSaved();
         syncSelectors();
-        if (btnSaveAvatar) { btnSaveAvatar.textContent = 'Guardar'; btnSaveAvatar.style.backgroundColor = ''; }
+        if (btnSaveAvatar) { setSaveLabel('Guardar'); btnSaveAvatar.style.backgroundColor = ''; }
         if (avatarPreviewContainer) {
             avatarPreviewContainer.classList.remove('avatar-swap');
             window.Avatar.render(avatarPreviewContainer, choice);
@@ -120,10 +120,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Cambia solo el texto del botón Guardar: el ícono se conserva.
+    function setSaveLabel(text) {
+        const label = btnSaveAvatar.querySelector('.btn-text') || btnSaveAvatar;
+        label.textContent = text;
+    }
+
     if (btnSaveAvatar) {
         btnSaveAvatar.addEventListener('click', () => {
             if (window.Avatar) window.Avatar.save(choice);
-            btnSaveAvatar.textContent = "¡Guardado!";
+            setSaveLabel('¡Guardado!');
             btnSaveAvatar.style.backgroundColor = "var(--green-primary)";
             setTimeout(() => {
                 window.location.href = 'ajustes.html';
